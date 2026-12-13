@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain Arena System Check</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main class="ba-host">
+  <h1>Semakan Sistem</h1>
+  <p>Menguji 30 telefon simulasi terhadap pangkalan data sebenar. Hanya guna event ujian. Jangan jalankan semasa pertandingan.</p>
+  <form id="f" class="login">
+    <label>E-mel hos<input id="email" type="email" required autocomplete="username"></label>
+    <label>Kata laluan<input id="pw" type="password" required autocomplete="current-password"></label>
+    <button class="btn gold" id="go">Jalankan semakan</button>
+  </form>
+  <textarea id="out" rows="18" readonly aria-label="Laporan"></textarea>
+</main>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/core.js"></script>
+<script src="js/backend-demo.js"></script>
+<script src="js/backend-supabase.js"></script>
+<script src="js/check.js"></script>
+<script>
+const cfg = window.BA_CONFIG || {};
+const real = !!(cfg.SUPABASE_URL && window.supabase);
+const host = real ? BA.supabaseBackend(cfg) : BA.demoBackend({ key: 'ba-check' });
+const player = i => real ? BA.supabaseBackend(cfg, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'ba-check-' + i } }) : host;
+const out = document.getElementById('out');
+const log = line => { out.value += line + '\n'; };
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const go = document.getElementById('go');
+  go.disabled = true; out.value = '';
+  log(`Semakan ${real ? 'SEBENAR' : 'DEMO'} ${BA.stamp(Date.now())}`);
+  try {
+    await host.signIn(document.getElementById('email').value.trim(), document.getElementById('pw').value);
+    if (!(await host.isHost())) throw BA.error('NOT_HOST');
+    log('LULUS  Log masuk hos');
+    await BA.systemCheck(host, player, log);
+  } catch (err) { log('GAGAL  ' + BA.errorText(err) + ' [' + (err.code || '') + ']'); }
+  go.disabled = false;
+});
+</script>
+</body>
+</html>

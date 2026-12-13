@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brain Arena Host</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@700;800&family=Chivo+Mono:wght@800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="js/core.js"></script>
+<script src="js/backend-demo.js"></script>
+<script src="js/backend-supabase.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/media.js"></script>
+<script src="js/art.js"></script>
+<script src="js/host.js"></script>
+<script>
+const api = BA.createApi();
+const root = document.getElementById('app');
+const playerUrl = code => new URL('player.html?j=' + code, location.href).href;
+BA.mountHost(root, api, { playerUrl, openProjector: id => window.open('projector.html?event=' + encodeURIComponent(id), 'ba-projector', 'width=1280,height=720') });
+</script>
+</body>
+</html>

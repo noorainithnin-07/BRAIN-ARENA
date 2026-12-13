@@ -1,0 +1,37 @@
+// Quick check of the single-page demo file.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 390, height: 780 } });
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.setContent('<!doctype html><meta charset="utf-8">' + require('node:fs').readFileSync(path.join(__dirname, '../dist/brain-arena-demo.html'), 'utf8'), { waitUntil: 'domcontentloaded' });
+  await p.locator('[data-tab="player"]').click();
+  await p.locator('#player [data-el="team"]').fill('T01');
+  await p.locator('#player .chip[data-set="A"]').click();
+  await p.locator('#player [data-el="joinBtn"]').click();
+  await p.waitForSelector('#player [data-s="wait"]:not([hidden])');
+  await p.locator('[data-tab="host"]').click();
+  await p.locator('[data-act="start"]').click();
+  await p.locator('.dialog button.gold').click();
+  await p.locator('[data-tab="player"]').click();
+  await p.waitForSelector('#player [data-s="play"]:not([hidden])');
+  await p.locator('#player [data-el="code"]').fill('123');
+  await p.locator('#player [data-el="unlock"]').click();
+  await p.waitForSelector('#player [data-s="win"]:not([hidden])');
+  await p.locator('[data-tab="proj"]').click();
+  await p.waitForSelector('#proj .s[data-s="d"]:not([hidden])');
+  await p.screenshot({ path: process.env.SHOTS + '/bundle-proj.png' });
+  await p.locator('[data-tab="host"]').click();
+  await p.locator('summary', { hasText: 'Results' }).click();
+  await p.locator('[data-act="exportAll"]').click();
+  await p.waitForSelector('textarea[readonly]');
+  const wide = await p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && e.offsetParent && !e.closest('.tablewrap,.backdrop')).slice(0, 8).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)));
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow: ' + wide.join(' | '));
+  await p.screenshot({ path: process.env.SHOTS + '/bundle-host.png' });
+  assert.deepEqual(errors, []);
+  console.log('PASS  single-page demo: join, start, unlock, projector, export; no script errors');
+  await b.close();
+})().catch(e => { console.error('FAIL', e.message); process.exit(1); });

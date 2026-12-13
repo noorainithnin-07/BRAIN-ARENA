@@ -1,0 +1,73 @@
+<title>Brain Arena</title>
+<meta name="claude:search" content="Playable demo of Brain Arena, The Mystery Box: a jungle temple escape game with a host control panel, projector screen and team phone view. Join as a team, start the mission and enter a three-digit code to open the treasure chest.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@700;800&family=Chivo+Mono:wght@800&display=swap">
+<style>
+/*CSS*/
+.demo-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: #000; border-bottom: 2px solid var(--amber); }
+.demo-bar b { color: var(--amber); font-family: var(--head); font-size: 1.2rem; }
+.demo-bar p { margin: 0; flex-basis: 100%; font-size: .9rem; color: var(--muted); }
+.demo-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-tabs button[aria-selected="true"] { background: var(--gold); color: #241500; }
+.demo-proj { padding: 16px; }
+.demo-proj .ba-proj { aspect-ratio: 16 / 9; height: auto; max-width: 100%; }
+.demo-phone { padding: 16px; }
+.demo-phone .frame { max-width: 410px; margin: 0 auto; border: 8px solid #000; border-radius: 30px; overflow: hidden; background: var(--deep); transform: translateZ(0); }
+.demo-phone .ba-player { min-height: 700px; }
+.demo-phone .row { justify-content: center; margin-top: 10px; }
+</style>
+<div class="demo-bar">
+  <b>DEMO: simulated data in this browser</b>
+  <div class="demo-tabs" role="tablist">
+    <button class="btn" role="tab" data-tab="host">Host</button>
+    <button class="btn" role="tab" data-tab="proj">Projector</button>
+    <button class="btn" role="tab" data-tab="player">Player phone</button>
+  </div>
+  <p>Try it: 1. Player phone: join as team T01, Set A. 2. Host: Start Mission. 3. Player phone: enter 123. The QR code does not work on real phones in this demo.</p>
+</div>
+<section data-view="host"><div id="host"></div></section>
+<section data-view="proj" class="demo-proj" hidden><div id="proj"></div></section>
+<section data-view="player" class="demo-phone" hidden><div class="frame"><div id="player"></div></div><div class="row"><button class="btn" id="another">Use as another team’s phone</button></div></section>
+<!--JS-->
+<script>
+(async () => {
+  const api = BA.demoBackend({ key: 'ba-demo-v1' });
+  const tab = name => {
+    document.querySelectorAll('[data-view]').forEach(s => { s.hidden = s.dataset.view !== name; });
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  };
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => tab(b.dataset.tab)));
+
+  // first visit: a practice event with registration already open
+  let events = await api.call('ba_list_events');
+  if (!events.length) {
+    const id = await api.call('ba_save_event', { p_id: null, p_cfg: { name: 'MINDSPARK CHALLENGE 2027 (practice)', mode: 'test' } });
+    await api.call('ba_save_event', { p_id: id, p_cfg: { name: 'MINDSPARK CHALLENGE 2027 (practice)', duration_seconds: 180 } });
+    await api.call('ba_open_registration', { p_event: id });
+    BA.store.set('ba-host-event', id);
+  }
+  const playerUrl = code => 'https://example.invalid/player.html?j=' + code;
+  const currentCode = async () => {
+    const id = BA.store.get('ba-host-event');
+    if (!id) return '';
+    const s = await api.call('ba_host_state', { p_event: id }).catch(() => null);
+    return s && s.round ? s.round.join_code : '';
+  };
+  let player = null, playerCode = '';
+  const mountPlayer = async (fresh) => {
+    const code = await currentCode();
+    if (!fresh && player && code === playerCode) return;
+    if (player) player.destroy();
+    playerCode = code;
+    const el = document.getElementById('player');
+    if (fresh) BA.store.del('ba-demo-team:' + code);
+    player = BA.mountPlayer(el, api, { join: code, storagePrefix: 'ba-demo-team:', ignoreLast: true });
+  };
+  document.querySelector('[data-tab="player"]').addEventListener('click', () => mountPlayer(false));
+  document.getElementById('another').addEventListener('click', () => mountPlayer(true));
+
+  BA.mountHost(document.getElementById('host'), api, { playerUrl, showCsv: true, openProjector: () => tab('proj') });
+  BA.mountProjector(document.getElementById('proj'), api, { playerUrl, eventId: () => BA.store.get('ba-host-event') });
+  await mountPlayer(false);
+  tab('host');
+})();
+</script>

@@ -1,0 +1,3798 @@
+<title>Brain Arena</title>
+<meta name="claude:search" content="Playable demo of Brain Arena, The Mystery Box: a jungle temple escape game with a host control panel, projector screen and team phone view. Join as a team, start the mission and enter a three-digit code to open the treasure chest.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@700;800&family=Chivo+Mono:wght@800&display=swap">
+<style>
+/* BRAIN ARENA: one night-time temple look for all views. */
+:root {
+  color-scheme: dark;
+  --deep: #06140f; --forest: #0d2a1e; --stone: #1b2721; --stone-2: #25342c; --line: #3b5044;
+  --emerald: #2fbf85; --gold: #d9a441; --gold-soft: #f1d58a; --text: #f4f1e6; --muted: #a9bbb0;
+  --danger: #ff6b6b; --amber: #ffab2e;
+  --head: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Chivo Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--deep); color: var(--text); font: 16px/1.5 var(--body); }
+h1, h2, h3, summary { font-family: var(--head); line-height: 1.05; margin: 0 0 .4em; letter-spacing: .01em; text-wrap: balance; }
+.btn { font: 700 1rem var(--body); color: var(--text); background: var(--stone-2); border: 1px solid var(--line); border-radius: 8px; padding: .65em 1.1em; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--gold-soft); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.gold { background: linear-gradient(180deg, var(--gold-soft), var(--gold)); color: #2a1a02; border-color: #8a611d; }
+.btn.danger { background: #5c1f22; border-color: #a5474b; }
+.btn.quiet { background: transparent; color: var(--muted); }
+input, select, textarea { font: 1rem var(--body); color: var(--text); background: #0b1913; border: 1px solid var(--line); border-radius: 8px; padding: .6em .7em; width: 100%; }
+:focus-visible { outline: 3px solid var(--gold-soft); outline-offset: 2px; }
+label { display: grid; gap: .3em; font-weight: 600; font-size: .9rem; text-align: left; }
+.muted { color: var(--muted); }
+.timer { font-family: var(--mono); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+
+/* backdrop */
+.backdrop { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+.scene-svg { width: 100%; height: 100%; display: block; }
+.mist { position: absolute; left: -30%; right: -30%; bottom: -5%; height: 38%; background: radial-gradient(ellipse 40% 50% at 30% 60%, #bfe6cf2e, transparent 70%), radial-gradient(ellipse 45% 40% at 72% 70%, #bfe6cf26, transparent 70%); animation: drift 18s ease-in-out infinite alternate; }
+.mist.two { bottom: 14%; opacity: .6; animation-duration: 27s; animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+.flies i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #ffe9a3; box-shadow: 0 0 10px 3px #ffd46688; animation: float 10s ease-in-out infinite; }
+@keyframes float { 0%, 100% { transform: translate(0, 0); opacity: .15; } 50% { transform: translate(26px, -48px); opacity: .95; } }
+.sway { animation: sway 9s ease-in-out infinite alternate; transform-origin: 0 0; }
+.sway.late { animation-delay: -4s; transform-origin: 100% 0; }
+@keyframes sway { from { transform: rotate(-.6deg); } to { transform: rotate(.9deg); } }
+.pulse { animation: pulse 5s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
+
+/* chest */
+.chest { width: 100%; height: auto; overflow: visible; }
+.chest-lid { transition: transform .9s cubic-bezier(.2,.8,.3,1.2); transform-origin: 120px 60px; }
+.chest-light { opacity: 0; }
+.open .chest-lid { animation: lid 1s .2s both; }
+.open .chest-light { animation: shine 1.4s .5s both; }
+.open .chest-lock { animation: unlock .5s both; }
+@keyframes lid { to { transform: translateY(-34px) rotate(-9deg); } }
+@keyframes shine { to { opacity: 1; } }
+@keyframes unlock { to { opacity: 0; transform: translateY(24px); } }
+
+/* ---------- player ---------- */
+.ba-player { position: relative; min-height: 100%; isolation: isolate; text-align: center; }
+.ba-player > .backdrop { opacity: .55; }
+.p-wrap { position: relative; max-width: 430px; margin: 0 auto; padding: 14px 18px 32px; }
+.p-head strong { display: block; font: 800 1.7rem var(--head); color: var(--gold-soft); letter-spacing: .06em; }
+.p-head span { font-size: .75rem; letter-spacing: .3em; color: var(--muted); }
+.p-banner { background: var(--amber); color: #241500; font-weight: 700; border-radius: 8px; padding: .4em; margin-top: 8px; }
+.p-screen { margin-top: 14px; padding: 18px; background: #07160fd9; border: 1px solid var(--line); border-radius: 14px; }
+.p-screen h1 { font-size: 2rem; }
+.p-screen form { display: grid; gap: 12px; }
+.p-screen fieldset { border: 0; padding: 0; margin: 0; }
+.p-screen legend { font-weight: 600; font-size: .9rem; margin-bottom: .4em; }
+.p-screen input { font-size: 1.3rem; text-align: center; text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.chip { min-width: 52px; min-height: 52px; font: 800 1.4rem var(--head); color: var(--text); background: var(--stone-2); border: 2px solid var(--line); border-radius: 10px; }
+.chip[aria-pressed="true"] { background: var(--gold); color: #241500; border-color: var(--gold-soft); }
+.p-msg { margin: 0; min-height: 1.4em; color: var(--gold-soft); font-weight: 600; }
+.p-ids { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); }
+.p-ids b { color: var(--text); }
+.chest-box { width: 70%; max-width: 250px; margin: 34px auto 12px; }
+.chest-box.small { width: 42%; margin: 8px auto; }
+.p-screen .timer { font-size: 3.6rem; margin: 8px 0; color: var(--gold-soft); }
+.p-screen .timer.urgent { color: var(--amber); }
+.p-screen input.code { font: 800 2.8rem var(--mono); letter-spacing: .4em; padding-left: .6em; }
+input.code.error { border-color: var(--danger); color: var(--danger); background: #2b0e10; }
+input.code.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.p-screen form:has(input.error) .p-msg { color: var(--danger); }
+.hint { margin: -4px 0 0; font-size: .85rem; color: var(--muted); }
+.btn.big { font-size: 1.3rem; min-height: 56px; }
+.waiting { color: var(--gold-soft); animation: pulse 1.8s ease-in-out infinite alternate; }
+.win-title { color: var(--gold-soft); }
+.p-screen[data-s="win"] .timer { font-size: 2.7rem; }
+.p-label { margin: 0; color: var(--muted); }
+.points { font: 800 1.8rem var(--head); color: var(--emerald); margin: .3em 0; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.confetti i { position: absolute; top: -14px; width: 8px; height: 14px; animation: fall 3s ease-in both; }
+@keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .3; } }
+
+/* ---------- projector (sizes follow the 16:9 stage) ---------- */
+.ba-proj { position: relative; container-type: size; display: grid; place-items: center; background: #000; width: 100%; height: 100%; overflow: hidden; }
+.stage { position: relative; width: min(100cqw, 177.78cqh); aspect-ratio: 16 / 9; container-type: size; overflow: hidden; background: var(--deep); }
+.stage .s { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3cqh 4cqw; gap: 2cqh; text-shadow: 0 2px 12px #000c; }
+.stage h1 { font-size: 13cqh; font-weight: 800; color: var(--gold-soft); margin: 0; }
+.stage h2 { font-size: 7cqh; margin: 0; }
+.stage p { font-size: 3.6cqh; margin: 0; }
+.stage .huge { font-size: 21cqh; }
+.stage .s-a { display: grid; grid-template: 1fr auto / 1fr 1fr; }
+.s-a .title { align-self: center; }
+.s-a .title h2 { letter-spacing: .08em; }
+.tagline { color: var(--muted); letter-spacing: .12em; margin-top: 2cqh !important; }
+.join { justify-self: center; align-self: center; background: #07160fe6; border: .4cqh solid var(--gold); border-radius: 3cqh; padding: 2.5cqh 2.5cqw; width: 34cqw; text-shadow: none; }
+.join .qr { width: 38cqh; margin: 0 auto; background: #fff; border-radius: 1.5cqh; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: auto; }
+.join ol { text-align: left; font-size: 3cqh; margin: 2cqh 0; padding-left: 4cqh; }
+.mcode b { font-family: var(--mono); font-size: 5cqh; color: var(--gold-soft); letter-spacing: .15em; }
+.statusline { grid-column: 1 / -1; display: flex; justify-content: center; gap: 4cqw; font-size: 4cqh; font-weight: 700; }
+.s-b { padding: 0 !important; background: #000; }
+.s-b video { width: 100%; height: 100%; object-fit: contain; }
+.ph { display: grid; gap: 3cqh; justify-items: center; }
+.ph p { font: 800 10cqh var(--head); color: var(--gold-soft); }
+.ph small { font-size: 3cqh; }
+.ph .bar { width: 50cqw; height: 1.2cqh; background: #fff2; border-radius: 1cqh; }
+.ph .bar i { display: block; height: 100%; background: var(--gold); border-radius: inherit; }
+.playbtn { position: absolute; bottom: 8cqh; font-size: 4cqh; }
+.s-c .timer { font-size: 18cqh; }
+.s-d .timer { font-size: 35cqh; color: var(--text); text-shadow: 0 0 4cqh #000, 0 .6cqh 0 #4a3608; }
+.warn { min-height: 1.4em; color: var(--amber); font-weight: 800; letter-spacing: .3em; }
+.stones { display: flex; gap: 2cqw; list-style: none; padding: 0; margin: 0; }
+.stones li { width: 25cqw; display: flex; align-items: center; gap: 1.2cqw; background: #16251ee6; border: .3cqh solid var(--line); border-radius: 1.6cqh; padding: 1.8cqh 1.4cqw; font: 800 3.8cqh/1.05 var(--head); text-align: left; }
+.stones b { font-size: 7cqh; color: var(--gold); }
+.rules { color: var(--text); }
+.solved { color: var(--emerald); font-weight: 700; }
+.s-d.final { box-shadow: inset 0 0 12cqh #ff7a0099; background: #2a120055; }
+.s-d.final .timer { color: var(--amber); animation: beat 1s ease-in-out infinite; }
+.s-d.ten .timer { font-size: 58cqh; color: var(--danger); }
+.s-d.ten .stones, .s-d.ten .rules { display: none; }
+@keyframes beat { 50% { transform: scale(1.04); } }
+.s-f { background: #000a; }
+.proj-tools { position: absolute; right: 1cqw; top: 1cqh; z-index: 3; display: flex; gap: 6px; }
+.proj-tools button { font: 600 max(11px, 1.8cqh) var(--body); color: var(--text); background: #000a; border: 1px solid var(--line); border-radius: 6px; padding: .3em .8em; cursor: pointer; }
+.proj-tools button.on { opacity: .35; }
+.proj-note { position: absolute; left: 1cqw; bottom: 1cqh; z-index: 3; background: var(--amber); color: #241500; font-weight: 700; font-size: max(12px, 2.2cqh); padding: .3em .8em; border-radius: 6px; }
+
+/* ---------- host ---------- */
+.ba-host { max-width: 1180px; margin: 0 auto; padding: 16px; }
+.h-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; border-bottom: 2px solid var(--gold); padding-bottom: 12px; }
+.h-head h1 { margin: 0; font-size: 2rem; }
+.brand { font: 800 .9rem var(--head); color: var(--gold-soft); letter-spacing: .25em; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.end { justify-content: flex-end; margin-top: 12px; }
+.h-head > div { min-width: 0; max-width: 100%; }
+.ba-host select { width: auto; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.pill { font-size: .8rem; font-weight: 700; padding: .25em .7em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.pill.ok { color: var(--emerald); border-color: var(--emerald); }
+.pill.warn { color: var(--amber); border-color: var(--amber); }
+.pill.bad { color: var(--danger); border-color: var(--danger); }
+.pill.gold { color: var(--gold-soft); border-color: var(--gold); }
+.stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
+.clockcard { flex: 0 1 260px; background: var(--forest); border-radius: 12px; padding: 12px 16px; display: grid; }
+.clockcard .timer { font-size: 3.6rem; color: var(--gold-soft); }
+.stats dl { flex: 1 1 360px; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0; }
+.stats dl div { background: var(--stone); border-radius: 12px; padding: 10px 14px; }
+.stats dt { font-size: .8rem; color: var(--muted); }
+.stats dd { margin: 0; font: 800 2.4rem var(--head); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: .55em .8em; border-bottom: 1px solid var(--stone-2); white-space: nowrap; }
+th { font-size: .75rem; color: var(--muted); background: var(--stone); }
+.num { font-family: var(--mono); }
+.tag { font-weight: 700; color: var(--muted); }
+.tag.ok { color: var(--emerald); }
+.tag.bad { color: var(--danger); }
+.link { background: none; border: 0; color: var(--gold-soft); text-decoration: underline; cursor: pointer; font: inherit; margin-right: .6em; }
+.panel { margin-top: 12px; background: var(--stone); border-radius: 12px; padding: 12px 16px; }
+.panel summary { cursor: pointer; font-size: 1.3rem; font-weight: 800; }
+.panel summary span { font: 500 .9rem var(--body); color: var(--muted); }
+.media, .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.grid label { align-content: space-between; }
+.media video, .media audio { width: 100%; max-height: 180px; }
+.media label { margin: 8px 0; }
+.ba-host textarea { font-family: var(--mono); }
+.dialog { position: fixed; inset: 0; background: #000b; display: grid; place-items: center; padding: 16px; z-index: 20; }
+.dialog .box { background: var(--stone); border: 1px solid var(--gold); border-radius: 14px; padding: 20px; width: min(440px, 100%); max-height: 100%; overflow: auto; }
+.dialog form { display: grid; gap: 12px; }
+.dialog .qr { background: #fff; width: min(280px, 100%); margin: 0 auto 8px; }
+.break { word-break: break-all; font-size: .8rem; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--emerald); color: #03160e; font-weight: 700; padding: .6em 1.2em; border-radius: 8px; z-index: 30; max-width: 90%; }
+.toast.bad { background: var(--danger); color: #2a0303; }
+.login { max-width: 340px; margin: 12vh auto; display: grid; gap: 14px; background: var(--stone); padding: 24px; border-radius: 14px; }
+.err { color: var(--danger); margin: 0; }
+.empty { text-align: center; padding: 60px 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mist, .flies i, .sway, .pulse, .waiting, .s-d.final .timer, .confetti i { animation: none !important; }
+  .confetti { display: none; }
+}
+
+.demo-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: #000; border-bottom: 2px solid var(--amber); }
+.demo-bar b { color: var(--amber); font-family: var(--head); font-size: 1.2rem; }
+.demo-bar p { margin: 0; flex-basis: 100%; font-size: .9rem; color: var(--muted); }
+.demo-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-tabs button[aria-selected="true"] { background: var(--gold); color: #241500; }
+.demo-proj { padding: 16px; }
+.demo-proj .ba-proj { aspect-ratio: 16 / 9; height: auto; max-width: 100%; }
+.demo-phone { padding: 16px; }
+.demo-phone .frame { max-width: 410px; margin: 0 auto; border: 8px solid #000; border-radius: 30px; overflow: hidden; background: var(--deep); transform: translateZ(0); }
+.demo-phone .ba-player { min-height: 700px; }
+.demo-phone .row { justify-content: center; margin-top: 10px; }
+</style>
+<div class="demo-bar">
+  <b>DEMO: simulated data in this browser</b>
+  <div class="demo-tabs" role="tablist">
+    <button class="btn" role="tab" data-tab="host">Host</button>
+    <button class="btn" role="tab" data-tab="proj">Projector</button>
+    <button class="btn" role="tab" data-tab="player">Player phone</button>
+  </div>
+  <p>Try it: 1. Player phone: join as team T01, Set A. 2. Host: Start Mission. 3. Player phone: enter 123. The QR code does not work on real phones in this demo.</p>
+</div>
+<section data-view="host"><div id="host"></div></section>
+<section data-view="proj" class="demo-proj" hidden><div id="proj"></div></section>
+<section data-view="player" class="demo-phone" hidden><div class="frame"><div id="player"></div></div><div class="row"><button class="btn" id="another">Use as another team’s phone</button></div></section>
+<script>
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+
+</script>
+<script>
+/* Shared helpers */
+'use strict';
+var BA = window.BA || (window.BA = {});
+
+BA.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+BA.pad = (n, w = 2) => String(n).padStart(w, '0');
+BA.clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return BA.pad(Math.floor(s / 60)) + ':' + BA.pad(s % 60); };
+BA.elapsed = ms => ms == null ? '' : BA.pad(Math.floor(ms / 60000)) + ':' + BA.pad(Math.floor(ms / 1000) % 60) + '.' + BA.pad(Math.floor(ms % 1000), 3);
+BA.uuid = () => {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  return Array.from(b, x => BA.pad(x.toString(16))).join('');
+};
+/* Browser storage, with an in-memory fallback when the browser blocks it. */
+BA.store = {
+  mem: {},
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return k in this.mem ? JSON.parse(this.mem[k]) : null; } },
+  set(k, v) { this.mem[k] = JSON.stringify(v); try { localStorage.setItem(k, this.mem[k]); } catch (e) { /* memory only */ } },
+  del(k) { delete this.mem[k]; try { localStorage.removeItem(k); } catch (e) { /* memory only */ } }
+};
+
+/* Server clock: the countdown is computed locally from server timestamps.
+   The sample with the shortest round trip is the most accurate one. */
+BA.time = {
+  offset: 0, best: Infinity, at: 0,
+  sample(serverNow, t0, t1) {
+    if (!serverNow) return;
+    const rtt = t1 - t0;
+    if (rtt <= this.best || t1 - this.at > 60000) { this.offset = serverNow - (t0 + t1) / 2; this.best = rtt; this.at = t1; }
+  },
+  now() { return Date.now() + this.offset; }
+};
+BA.phase = round => {
+  if (!round) return 'none';
+  if (round.phase === 'running' && BA.time.now() >= round.ends_at) return 'ended';
+  return round.phase;
+};
+BA.timeLeft = round => !round ? 0 : round.started_at ? Math.max(0, round.ends_at - BA.time.now()) : round.duration_seconds * 1000;
+
+/* Messages between windows on the same computer (host <-> projector). */
+BA.bus = (() => {
+  const local = new Set();
+  let ch = null;
+  try { ch = new BroadcastChannel('ba-local'); ch.onmessage = e => local.forEach(f => f(e.data)); } catch (e) { /* unsupported */ }
+  return {
+    on(f) { local.add(f); },
+    send(msg) { local.forEach(f => f(msg)); if (ch) ch.postMessage(msg); }
+  };
+})();
+
+BA.messages = {
+  NOT_HOST: 'This account is not authorised as host.',
+  BAD_LOGIN: 'Wrong email or password.',
+  NAME_REQUIRED: 'Please enter an event name.',
+  LOCKED: 'Official rounds have started, so this setting can no longer be changed.',
+  ROUND_OPEN: 'Finish the current round before changing challenge codes.',
+  BAD_SET: 'Each set needs a unique name (A-Z, 0-9) and a 3-digit code.',
+  NO_SETS: 'Add the challenge set codes in Settings first.',
+  ROUNDS_DONE: 'All configured rounds are complete.',
+  NO_TEAMS: 'No team has registered yet.',
+  NOT_STARTED: 'This round has not started.',
+  ALREADY_STARTED: 'The mission has started, so teams can no longer be removed.',
+  BAD_TEAM: 'Team ID: use letters and numbers only (max 12).',
+  BAD_SET_ID: 'That Challenge Set ID does not exist. Check the label on your table.',
+  BAD_JOIN: 'This registration link is not valid. Scan the QR code on the screen again.',
+  CLOSED: 'Registration for this round is closed. Please see the facilitator.',
+  DUPLICATE_TEAM: 'This Team ID is already registered. Please see the facilitator.',
+  TEAM_ALREADY_PLAYED: 'This Team ID has already played in this event. Please see the facilitator.',
+  ROUND_FULL: 'This round is full. Please see the facilitator.',
+  NETWORK: 'No connection. Check the internet and try again.'
+};
+BA.errorText = err => BA.messages[err && err.code] || ('Something went wrong. ' + ((err && err.message) || ''));
+BA.error = (code, message) => Object.assign(new Error(message || code), { code });
+
+BA.csv = (rows, header) => {
+  const cell = v => {
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s) && typeof v !== 'number') s = "'" + s;   // block spreadsheet formulas
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return '﻿' + [header, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+};
+BA.stamp = ms => {
+  if (ms == null) return '';
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${BA.pad(d.getMonth() + 1)}-${BA.pad(d.getDate())} ${BA.pad(d.getHours())}:${BA.pad(d.getMinutes())}:${BA.pad(d.getSeconds())}.${BA.pad(d.getMilliseconds(), 3)}`;
+};
+BA.resultsCsv = rows => BA.csv(rows.map(r => [
+  r.event_id, r.event_name, r.mode === 'test' ? 'TEST' : 'OFFICIAL', r.round, r.team, r.set,
+  r.voided ? 'Voided' : r.solved ? 'Successful' : r.round_over ? 'Unsuccessful' : 'In progress',
+  r.points, BA.stamp(r.started_at), BA.stamp(r.completed_at),
+  r.elapsed_ms == null ? '' : (r.elapsed_ms / 1000).toFixed(3), BA.elapsed(r.elapsed_ms), r.attempts,
+  r.ranking_seconds == null ? '' : Number(r.ranking_seconds).toFixed(3)
+]), ['Event ID', 'Event Name', 'Data Type', 'Round', 'Team ID', 'Challenge Set ID', 'Completion Status', 'Points',
+  'Official Start (local time)', 'Official Completion (local time)', 'Elapsed (seconds)', 'Elapsed (mm:ss.ms)', 'Attempts', 'Ranking Time (seconds)']);
+
+</script>
+<script>
+/* DEMO backend: same functions and replies as supabase/setup.sql, kept in this browser only.
+   For practice and design review. NOT for competition use. */
+'use strict';
+BA.demoBackend = function (opts = {}) {
+  const KEY = opts.key || 'ba-demo-db';
+  let memory = null;
+  const load = () => BA.store.get(KEY) || memory || { events: [], rounds: [], regs: [] };
+  const save = db => { memory = db; BA.store.set(KEY, db); };
+  const now = () => Date.now();
+  const fail = code => { throw BA.error(code); };
+  const phaseOf = r => (r.voided || r.ended_at) ? 'ended' : (r.started_at && now() >= r.ends_at) ? 'ended' : r.phase;
+  const roundJson = r => ({ id: r.id, number: r.number, phase: phaseOf(r), voided: r.voided, duration_seconds: r.duration_seconds, started_at: r.started_at, ends_at: r.ends_at, ended_at: r.ended_at });
+  const officialStarted = (db, e) => e.mode === 'competition' && db.rounds.some(r => r.event_id === e.id && !r.voided && r.started_at);
+  const hasOpen = (db, id) => db.rounds.some(r => r.event_id === id && !r.voided && phaseOf(r) !== 'ended');
+  const event = (db, id) => db.events.find(e => e.id === id) || fail('NO_EVENT');
+  const round = (db, id) => db.rounds.find(r => r.id === id) || fail('NO_ROUND');
+  const publicEvent = (db, e) => { const { sets, ...rest } = e; return { ...rest, locked: officialStarted(db, e) }; };
+  const liveRounds = (db, id) => db.rounds.filter(r => r.event_id === id && !r.voided);
+  const joinCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
+  const CODE = /^[0-9]{3}$/, TEAM = /^[A-Z0-9-]{1,12}$/, LABEL = /^[A-Z0-9-]{1,8}$/;
+  const LIMITS = { total_rounds: [1, 50], expected_teams: [1, 100], duration_seconds: [10, 7200], cooldown_seconds: [0, 600], penalty_after: [0, 1000], penalty_cooldown_seconds: [0, 600], max_attempts: [0, 1000] };
+
+  const fns = {
+    ba_is_host: () => true,
+    ba_list_events: db => db.events.map(e => publicEvent(db, e)),
+    ba_save_event(db, { p_id, p_cfg }) {
+      const name = String(p_cfg.name || '').trim().slice(0, 80);
+      if (!name) fail('NAME_REQUIRED');
+      let e;
+      if (!p_id) {
+        e = { id: BA.uuid().slice(0, 32), name, mode: p_cfg.mode || 'test', total_rounds: 5, expected_teams: 10, duration_seconds: 1200, cooldown_seconds: 5, penalty_after: 5, penalty_cooldown_seconds: 30, max_attempts: 0, unsuccessful_time_seconds: null, sets: {} };
+        if (e.mode === 'test') e.sets = { A: '123', B: '047', C: '905', D: '318', E: '562' };
+        db.events.push(e);
+      } else e = event(db, p_id);
+      if (officialStarted(db, e) && ['duration_seconds', 'cooldown_seconds', 'penalty_after', 'penalty_cooldown_seconds', 'max_attempts'].some(k => p_cfg[k] != null && p_cfg[k] !== e[k])) fail('LOCKED');
+      for (const [k, [lo, hi]] of Object.entries(LIMITS)) {
+        if (p_cfg[k] == null) continue;
+        if (!Number.isInteger(p_cfg[k]) || p_cfg[k] < lo || p_cfg[k] > hi) fail('OUT_OF_RANGE');
+        e[k] = p_cfg[k];
+      }
+      e.name = name;
+      if ('unsuccessful_time_seconds' in p_cfg) e.unsuccessful_time_seconds = p_cfg.unsuccessful_time_seconds;
+      return e.id;
+    },
+    ba_get_sets: (db, { p_event }) => Object.entries(event(db, p_event).sets).sort().map(([label, code]) => ({ label, code })),
+    ba_save_sets(db, { p_event, p_sets }) {
+      const e = event(db, p_event);
+      if (officialStarted(db, e)) fail('LOCKED');
+      if (hasOpen(db, p_event)) fail('ROUND_OPEN');
+      if (!p_sets.length || p_sets.some(s => !LABEL.test(s.label) || !CODE.test(s.code)) || new Set(p_sets.map(s => s.label)).size !== p_sets.length) fail('BAD_SET');
+      e.sets = Object.fromEntries(p_sets.map(s => [s.label, s.code]));
+    },
+    ba_host_state(db, { p_event }) {
+      const e = event(db, p_event);
+      const r = liveRounds(db, p_event).sort((a, b) => b.number - a.number)[0];
+      return {
+        server_now: now(), event: publicEvent(db, e),
+        round: r ? { ...roundJson(r), join_code: r.join_code } : null,
+        rounds_done: liveRounds(db, p_event).filter(q => phaseOf(q) === 'ended').length,
+        teams: r ? db.regs.filter(g => g.round_id === r.id).map(g => ({ id: g.id, team: g.team, set: g.set, attempts: g.attempts, device: !!g.token, solved: !!g.result, elapsed_ms: g.result ? g.result.elapsed_ms : null, points: g.result ? 1 : 0 })) : []
+      };
+    },
+    ba_open_registration(db, { p_event }) {
+      const e = event(db, p_event);
+      const open = liveRounds(db, p_event).find(q => phaseOf(q) !== 'ended');
+      if (open) return open.id;
+      if (!Object.keys(e.sets).length) fail('NO_SETS');
+      const n = Math.max(0, ...liveRounds(db, p_event).map(r => r.number)) + 1;
+      if (n > e.total_rounds) fail('ROUNDS_DONE');
+      const r = { id: BA.uuid().slice(0, 32), event_id: p_event, number: n, join_code: joinCode(), phase: 'registration', voided: false, duration_seconds: e.duration_seconds, started_at: null, ends_at: null, ended_at: null };
+      db.rounds.push(r);
+      return r.id;
+    },
+    ba_set_phase(db, { p_round, p_phase }) {
+      if (!['registration', 'briefing', 'ready'].includes(p_phase)) fail('BAD_PHASE');
+      const r = round(db, p_round);
+      if (!r.started_at && !r.voided) r.phase = p_phase;
+    },
+    ba_start_mission(db, { p_round }) {
+      const r = round(db, p_round);
+      if (r.voided) fail('NO_ROUND');
+      if (r.started_at) return;
+      if (!db.regs.some(g => g.round_id === r.id)) fail('NO_TEAMS');
+      r.phase = 'running'; r.started_at = now(); r.ends_at = r.started_at + r.duration_seconds * 1000;
+    },
+    ba_end_round(db, { p_round }) {
+      const r = round(db, p_round);
+      if (r.voided) fail('NO_ROUND');
+      if (!r.started_at) fail('NOT_STARTED');
+      if (!r.ended_at) { r.phase = 'ended'; r.ended_at = Math.min(now(), r.ends_at); }
+    },
+    ba_void_round(db, { p_round }) { const r = round(db, p_round); r.voided = true; r.ended_at = r.ended_at || now(); },
+    ba_remove_registration(db, { p_reg }) {
+      const g = db.regs.find(x => x.id === p_reg);
+      if (!g) return;
+      const r = round(db, g.round_id);
+      if (r.started_at || r.voided) fail('ALREADY_STARTED');
+      db.regs = db.regs.filter(x => x !== g);
+    },
+    ba_release_device(db, { p_reg }) { const g = db.regs.find(x => x.id === p_reg); if (g) g.token = null; },
+    ba_reset_test_event(db, { p_event }) {
+      if (event(db, p_event).mode !== 'test') fail('NOT_TEST');
+      db.rounds.filter(r => r.event_id === p_event).forEach(r => { r.voided = true; r.ended_at = r.ended_at || now(); });
+    },
+    ba_export(db, { p_event, p_round_number = null }) {
+      const e = event(db, p_event);
+      const out = [];
+      db.rounds.filter(r => r.event_id === p_event && (p_round_number == null || r.number === p_round_number))
+        .sort((a, b) => a.number - b.number)
+        .forEach(r => db.regs.filter(g => g.round_id === r.id).sort((a, b) => a.team.localeCompare(b.team)).forEach(g => {
+          const x = g.result, over = phaseOf(r) === 'ended';
+          out.push({ event_id: e.id, event_name: e.name, mode: e.mode, round: r.number, voided: r.voided, team: g.team, set: g.set, solved: !!x, round_over: over, points: !r.voided && x ? 1 : 0, started_at: r.started_at, completed_at: x ? x.completed_at : null, elapsed_ms: x ? x.elapsed_ms : null, attempts: g.attempts, ranking_seconds: r.voided ? null : x ? x.elapsed_ms / 1000 : over ? e.unsuccessful_time_seconds : null });
+        }));
+      return out;
+    },
+    ba_join_info(db, { p_join }) {
+      const r = db.rounds.find(x => x.join_code === String(p_join).trim().toUpperCase()) || fail('BAD_JOIN');
+      const e = event(db, r.event_id);
+      return { event_id: e.id, event_name: e.name, mode: e.mode, round: r.number, open: ['registration', 'briefing', 'ready'].includes(phaseOf(r)), sets: Object.keys(e.sets).sort() };
+    },
+    ba_register(db, { p_join, p_team, p_set, p_token }) {
+      const team = String(p_team || '').replace(/\s/g, '').toUpperCase();
+      const set = String(p_set || '').trim().replace(/^set\s+/i, '').toUpperCase();
+      if (!TEAM.test(team)) fail('BAD_TEAM');
+      if (String(p_token || '').length < 32) fail('BAD_TOKEN');
+      const r = db.rounds.find(x => x.join_code === String(p_join).trim().toUpperCase()) || fail('BAD_JOIN');
+      const e = event(db, r.event_id);
+      const ok = { ok: true, event_id: e.id };
+      const inRound = db.regs.filter(g => g.round_id === r.id);
+      if (inRound.some(g => g.token === p_token && g.team === team)) return ok;
+      const same = inRound.find(g => g.team === team);
+      if (same) {
+        if (!same.token && same.set === set) { same.token = p_token; return ok; }
+        fail('DUPLICATE_TEAM');
+      }
+      if (!['registration', 'briefing', 'ready'].includes(phaseOf(r))) fail('CLOSED');
+      if (!(set in e.sets)) fail('BAD_SET_ID');
+      const live = new Set(liveRounds(db, e.id).map(x => x.id));
+      if (e.mode === 'competition' && db.regs.some(g => live.has(g.round_id) && g.team === team)) fail('TEAM_ALREADY_PLAYED');
+      if (inRound.length >= e.expected_teams) fail('ROUND_FULL');
+      if (db.regs.some(g => g.token === p_token)) fail('BAD_TOKEN');
+      db.regs.push({ id: BA.uuid().slice(0, 32), round_id: r.id, team, set, token: p_token, attempts: 0, next_allowed_at: null, result: null });
+      return ok;
+    },
+    ba_player_state(db, { p_token }) {
+      const g = db.regs.find(x => x.token === p_token);
+      if (!g) return { gone: true, server_now: now() };
+      const r = round(db, g.round_id), e = event(db, r.event_id);
+      return { server_now: now(), event_id: e.id, event_name: e.name, mode: e.mode, join_code: r.join_code, round: roundJson(r), team: g.team, set: g.set, attempts: g.attempts, max_attempts: e.max_attempts, next_allowed_at: g.next_allowed_at, solved: !!g.result, elapsed_ms: g.result ? g.result.elapsed_ms : null, points: g.result ? 1 : 0 };
+    },
+    ba_submit(db, { p_token, p_code }) {
+      const g = db.regs.find(x => x.token === p_token);
+      if (!g) return { status: 'gone' };
+      if (g.result) return { status: 'correct', elapsed_ms: g.result.elapsed_ms, points: 1 };
+      const r = round(db, g.round_id), e = event(db, r.event_id), t = now();
+      if (r.voided || r.ended_at || (r.started_at && t >= r.ends_at)) return { status: 'closed' };
+      if (!r.started_at) return { status: 'not_started' };
+      if (!CODE.test(p_code || '')) return { status: 'invalid' };
+      if (e.max_attempts > 0 && g.attempts >= e.max_attempts) return { status: 'locked' };
+      if (g.next_allowed_at && t < g.next_allowed_at) return { status: 'cooldown', next_allowed_at: g.next_allowed_at, server_now: t };
+      g.attempts++;
+      if (e.sets[g.set] === p_code) {
+        g.next_allowed_at = null;
+        g.result = { completed_at: t, elapsed_ms: t - r.started_at };
+        return { status: 'correct', elapsed_ms: g.result.elapsed_ms, points: 1 };
+      }
+      const wait = e.penalty_after > 0 && g.attempts >= e.penalty_after ? Math.max(e.cooldown_seconds, e.penalty_cooldown_seconds) : e.cooldown_seconds;
+      g.next_allowed_at = t + wait * 1000;
+      return { status: e.max_attempts > 0 && g.attempts >= e.max_attempts ? 'locked' : 'wrong', attempts: g.attempts, next_allowed_at: g.next_allowed_at, server_now: t };
+    }
+  };
+
+  const listeners = new Set();
+  BA.bus.on(m => { if (m && m.t === 'demo-changed') listeners.forEach(f => f()); });
+
+  return {
+    mode: 'demo',
+    async call(name, args = {}) {
+      const db = load();
+      const t0 = Date.now();
+      const out = fns[name](db, args);   // throws leave the stored data untouched
+      save(db);
+      const copy = out === undefined ? null : JSON.parse(JSON.stringify(out));
+      BA.time.sample(copy && copy.server_now, t0, Date.now());
+      return copy;
+    },
+    async signIn() {}, async signOut() {}, async isHost() { return true; },
+    subscribe(eventId, cb) { listeners.add(cb); return () => listeners.delete(cb); },
+    ping() { setTimeout(() => BA.bus.send({ t: 'demo-changed' }), 0); },
+    live() { return true; }
+  };
+};
+
+</script>
+<script>
+/* Choose backend, and keep a view's data fresh (realtime ping + slow safety check). */
+'use strict';
+BA.createApi = function () {
+  const cfg = window.BA_CONFIG || {};
+  if (cfg.SUPABASE_URL && cfg.SUPABASE_PUBLISHABLE_KEY && window.supabase) return BA.supabaseBackend(cfg);
+  return BA.demoBackend();
+};
+
+/* opts: fetch() -> data, eventId(data), apply(data), error(err), interval(data) ms */
+BA.watch = function (api, opts) {
+  let timer = null, busy = false, again = false, off = null, offId = null, data = null, stopped = false;
+  const schedule = ms => { clearTimeout(timer); if (!stopped) timer = setTimeout(refresh, ms); };
+  async function refresh() {
+    if (stopped) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    let wait = 4000;
+    try {
+      data = await opts.fetch();
+      const id = data && opts.eventId(data);
+      if (id !== offId) { if (off) off(); offId = id; off = id ? api.subscribe(id, () => schedule(150)) : null; }
+      opts.apply(data);
+      opts.online && opts.online(true);
+      wait = opts.interval ? opts.interval(data) : 10000;
+      if (!api.live()) wait = Math.min(wait, 4000);
+    } catch (e) {
+      opts.error && opts.error(e);
+    }
+    busy = false;
+    if (again) { again = false; schedule(150); } else schedule(wait);
+  }
+  const wake = () => schedule(0);
+  window.addEventListener('online', wake);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  schedule(0);
+  return { refresh: wake, stop() { stopped = true; clearTimeout(timer); if (off) off(); } };
+};
+
+</script>
+<script>
+/* Briefing video and music stay on this computer (browser storage). Nothing is uploaded. */
+'use strict';
+BA.media = (() => {
+  const memory = {};
+  const open = () => new Promise((resolve, reject) => {
+    const req = indexedDB.open('ba-media', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('files');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('files', mode);
+      const req = fn(tx.objectStore('files'));
+      tx.oncomplete = () => { db.close(); resolve(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    });
+  };
+  return {
+    /* kind: 'video' | 'music'. Returns false if it could only be kept until the window closes. */
+    async save(kind, file) {
+      memory[kind] = file;
+      try { await run('readwrite', s => s.put(file, kind)); return true; } catch (e) { return false; }
+    },
+    async load(kind) {
+      try { return (await run('readonly', s => s.get(kind))) || memory[kind] || null; } catch (e) { return memory[kind] || null; }
+    },
+    async remove(kind) {
+      delete memory[kind];
+      try { await run('readwrite', s => s.delete(kind)); } catch (e) { /* nothing stored */ }
+    }
+  };
+})();
+
+/* Short sounds generated by the browser; no audio files needed. */
+BA.sound = (() => {
+  let ctx = null, loop = null;
+  const context = () => {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  const tone = (freq, start, dur, type, gain) => {
+    const c = context(), o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, c.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
+    o.connect(g).connect(c.destination);
+    o.start(c.currentTime + start); o.stop(c.currentTime + start + dur);
+  };
+  return {
+    unlock() { try { context(); } catch (e) { /* no audio */ } },
+    error() { try { tone(180, 0, 0.14, 'square', 0.18); tone(140, 0.17, 0.22, 'square', 0.18); } catch (e) { /* no audio */ } },
+    /* Placeholder drum loop, used only when no MP3 has been chosen. */
+    startPlaceholder(volume) {
+      if (loop) return;
+      const beat = () => { try { [0, 0.5, 0.75, 1].forEach((t, i) => tone(i ? 110 : 72, t, 0.25, 'sine', 0.25 * volume + 0.001)); tone(294, 1.5, 0.5, 'triangle', 0.05 * volume + 0.001); } catch (e) { /* no audio */ } };
+      beat(); loop = setInterval(beat, 2000);
+    },
+    stopPlaceholder() { clearInterval(loop); loop = null; }
+  };
+})();
+
+</script>
+<script>
+/* Original artwork drawn in code: jungle temple backdrop and treasure chest. */
+'use strict';
+BA.art = (() => {
+  const leaf = (x, y, r, s, fill) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0C30-28 85-30 130 0C85 30 30 28 0 0Z" fill="${fill}"/>`;
+  const fan = (x, y, from, to, n, s, fill) => Array.from({ length: n }, (_, i) => leaf(x, y, from + (to - from) * i / (n - 1), s * (i % 2 ? 0.78 : 1), fill)).join('');
+  const vine = (x, len, sway) => {
+    let out = `<path d="M${x} -20 Q${x + sway} ${len / 2} ${x + sway / 3} ${len}" stroke="#14452c" stroke-width="5" fill="none"/>`;
+    for (let i = 1; i < 9; i++) {
+      const t = i / 9, px = x + 2 * (1 - t) * t * sway + t * t * sway / 3, py = -20 + t * (len + 20);
+      out += leaf(px, py, i % 2 ? 35 : 145, 0.24, i % 3 ? '#1f6b40' : '#2b8450');
+    }
+    return out;
+  };
+  const step = (y, w, h, fill) => `<rect x="${800 - w / 2}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${800 - w / 2 - 14}" y="${y}" width="${w + 28}" height="12" fill="#46574c"/>`;
+  const bricks = (y, w) => Array.from({ length: Math.floor(w / 62) }, (_, i) => `<path d="M${800 - w / 2 + 40 + i * 62} ${y + 18}v24" stroke="#14201a" stroke-width="3"/>`).join('');
+
+  const scene = () => `<svg class="scene-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="ba-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03100c"/><stop offset=".55" stop-color="#0d3a2a"/><stop offset="1" stop-color="#06140f"/></linearGradient>
+      <radialGradient id="ba-glow"><stop offset="0" stop-color="#ffd97a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd97a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="ba-ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdeec2" stop-opacity=".2"/><stop offset="1" stop-color="#cdeec2" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#ba-sky)"/>
+    <path d="M620 0h120L560 900H250zM900 0h90l330 900h-190z" fill="url(#ba-ray)"/>
+    <path d="M0 520Q120 380 240 470Q330 330 470 460Q560 380 660 470L940 470Q1040 340 1150 450Q1290 320 1390 460Q1500 380 1600 470V900H0Z" fill="#0a241a"/>
+    ${step(700, 940, 200, '#1d2b23')}${bricks(712, 940)}${step(590, 700, 110, '#24342a')}${bricks(600, 700)}${step(480, 500, 110, '#2b3d31')}${bricks(490, 500)}${step(370, 320, 110, '#324638')}
+    <path d="M690 370V300L800 240L910 300V370Z" fill="#2b3d31"/><path d="M668 304L800 226L932 304" stroke="#46574c" stroke-width="14" fill="none"/>
+    <ellipse cx="800" cy="790" rx="300" ry="190" fill="url(#ba-glow)" class="pulse"/>
+    <path d="M720 900V690Q800 610 880 690V900Z" fill="#0b120e"/><path d="M742 900V702Q800 648 858 702V900Z" fill="url(#ba-glow)"/>
+    <g fill="#26372d"><rect x="240" y="430" width="90" height="470"/><rect x="1270" y="430" width="90" height="470"/></g>
+    <g fill="#46574c"><rect x="222" y="410" width="126" height="34"/><rect x="1252" y="410" width="126" height="34"/><rect x="250" y="560" width="70" height="14"/><rect x="1280" y="560" width="70" height="14"/></g>
+    <path d="M800 292l22 26-22 26-22-26z" fill="#d9a441"/>
+    ${vine(150, 520, 60)}${vine(330, 340, -40)}${vine(1210, 300, 50)}${vine(1440, 560, -70)}${vine(520, 190, 30)}${vine(1060, 170, -30)}
+    <g class="sway">${fan(-20, -10, 0, 90, 8, 2.3, '#0c3522')}${fan(-30, 900, -85, -5, 8, 2.6, '#082418')}</g>
+    <g class="sway late">${fan(1620, -10, 90, 180, 8, 2.3, '#0c3522')}${fan(1630, 900, 185, 265, 8, 2.6, '#082418')}</g>
+    ${fan(40, 930, -110, -30, 6, 1.9, '#05170f')}${fan(1560, 930, 210, 290, 6, 1.9, '#05170f')}
+  </svg>`;
+
+  const backdrop = () => {
+    const flies = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 67 + 9) % 97}%;top:${(i * 41 + 23) % 83 + 8}%;animation-delay:-${i * 1.3}s;animation-duration:${9 + i % 5}s"></i>`).join('');
+    return `<div class="backdrop">${scene()}<div class="mist"></div><div class="mist two"></div><div class="flies">${flies}</div></div>`;
+  };
+
+  const chest = () => `<svg class="chest" viewBox="0 0 240 200" role="img" aria-label="Treasure chest">
+    <ellipse cx="120" cy="178" rx="100" ry="12" fill="#000" opacity=".4"/>
+    <g class="chest-light"><path d="M50 98L-6 4L60 40L78-14L112 50L140-18L162 46L226 0L190 98Z" fill="#ffe08a" opacity=".55"/><ellipse cx="120" cy="96" rx="78" ry="20" fill="#fff3bd"/></g>
+    <g class="chest-lid">
+      <path d="M38 96V78Q40 42 120 40Q200 42 202 78V96Z" fill="#6b4320" stroke="#2b1a0b" stroke-width="3"/>
+      <path d="M62 96V51h16v45zM162 96V51h16v45z" fill="#d9a441"/><rect x="36" y="86" width="168" height="12" rx="3" fill="#d9a441"/>
+    </g>
+    <rect x="42" y="98" width="156" height="76" rx="6" fill="#5a3819" stroke="#2b1a0b" stroke-width="3"/>
+    <path d="M46 124h148M46 148h148" stroke="#3d2510" stroke-width="3"/>
+    <path d="M62 98h16v76H62zM162 98h16v76h-16z" fill="#c99335"/><rect x="42" y="98" width="156" height="9" fill="#e9bd5a"/>
+    <g class="chest-lock"><rect x="103" y="92" width="34" height="38" rx="6" fill="#f1d58a" stroke="#8a611d" stroke-width="3"/><circle cx="120" cy="107" r="5" fill="#3d2510"/><path d="M117 108h6l2 13h-10z" fill="#3d2510"/></g>
+  </svg>`;
+
+  return { backdrop, chest };
+})();
+
+</script>
+<script>
+/* Player View (one phone per team). */
+'use strict';
+BA.mountPlayer = function (root, api, opts = {}) {
+  const prefix = opts.storagePrefix || 'ba-team:';
+  let join = (opts.join || '').toUpperCase();
+  if (!join && !opts.ignoreLast) join = BA.store.get(prefix + 'last') || '';
+  let session = join ? BA.store.get(prefix + join) : null;
+  let state = null, info = null, pickedSet = '', busy = false, shown = '', watcher = null, confettiDone = false;
+
+  root.classList.add('ba-player');
+  root.innerHTML = `${BA.art.backdrop()}
+  <div class="p-wrap">
+    <header class="p-head"><strong>BRAIN ARENA</strong><span>THE MYSTERY BOX</span></header>
+    <div class="p-banner" data-el="banner" hidden></div>
+
+    <section class="p-screen" data-s="scan">
+      <h1>Scan to enter</h1><p>Scan the QR code on the big screen, or type the mission code shown under it.</p>
+      <form data-el="codeForm"><label>Mission code<input data-el="joinCode" autocomplete="off" autocapitalize="characters" maxlength="6"></label>
+      <button class="btn gold">Continue</button></form>
+    </section>
+
+    <section class="p-screen" data-s="join">
+      <h1>Join the mission</h1><p data-el="joinTitle"></p>
+      <form data-el="joinForm">
+        <label>Team ID<input data-el="team" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="e.g. T07" required></label>
+        <fieldset><legend>Challenge Set ID (see your table)</legend><div class="chips" data-el="chips"></div></fieldset>
+        <button class="btn gold" data-el="joinBtn">Join Mission</button>
+        <p class="p-msg" data-el="joinMsg" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="p-screen" data-s="wait">
+      <div class="p-ids" data-el="idsWait"></div>
+      <div class="chest-box">${BA.art.chest()}</div>
+      <h1>The box is locked</h1><p class="waiting">Waiting for Mission Start</p>
+    </section>
+
+    <section class="p-screen" data-s="play">
+      <div class="p-ids" data-el="idsPlay"></div>
+      <div class="timer" data-el="timer" role="timer">20:00</div>
+      <div class="chest-box small">${BA.art.chest()}</div>
+      <form data-el="codeSubmit" novalidate>
+        <label>Secret code<input class="code" data-el="code" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="···"></label>
+        <p class="hint">Digit order: Challenge 1, 2, 3</p>
+        <button class="btn gold big" data-el="unlock">Unlock the Box</button>
+        <p class="p-msg" data-el="codeMsg" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="p-screen" data-s="win">
+      <div class="confetti" data-el="confetti"></div>
+      <div class="chest-box open">${BA.art.chest()}</div>
+      <h1 class="win-title">MISSION ACCOMPLISHED</h1>
+      <p class="p-label">Official completion time</p><div class="timer" data-el="finalTime"></div>
+      <p class="points">1 point</p><p>Your result has been recorded. <span data-el="idsWin"></span></p>
+    </section>
+
+    <section class="p-screen" data-s="lose">
+      <div class="chest-box">${BA.art.chest()}</div>
+      <h1>MISSION ENDED</h1><p data-el="loseWhy">Time expired.</p><p class="points">0 points</p>
+      <p>Return the materials and wait for your facilitator. <span data-el="idsLose"></span></p>
+    </section>
+
+    <section class="p-screen" data-s="void">
+      <h1>Please see the facilitator</h1><p data-el="voidWhy"></p>
+      <button class="btn" data-el="restart">Enter a new mission code</button>
+    </section>
+  </div>`;
+
+  const $ = n => root.querySelector(`[data-el="${n}"]`);
+  const show = name => {
+    if (shown === name) return;
+    shown = name;
+    root.querySelectorAll('.p-screen').forEach(s => { s.hidden = s.dataset.s !== name; });
+  };
+  const banner = text => { $('banner').textContent = text || ''; $('banner').hidden = !text; };
+  const save = () => { if (session) { BA.store.set(prefix + join, session); BA.store.set(prefix + 'last', join); } };
+
+  const celebrate = () => {
+    if (confettiDone) return;
+    confettiDone = true;
+    $('confetti').innerHTML = Array.from({ length: 45 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${['#f1d58a', '#2fbf85', '#fff', '#d9a441'][i % 4]};animation-delay:${(i % 12) / 8}s;animation-duration:${2.4 + (i % 5) / 3}s"></i>`).join('');
+  };
+
+  function render() {
+    if (!state) return;
+    if (state.gone) return show('void'), void ($('voidWhy').textContent = 'This phone is no longer registered for the mission.');
+    const ids = `<b>Team ${BA.esc(state.team)}</b><span>Set ${BA.esc(state.set)}</span><span>Round ${state.round.number}</span>`;
+    $('idsWait').innerHTML = ids; $('idsPlay').innerHTML = ids;
+    $('idsWin').textContent = $('idsLose').textContent = `Team ${state.team}, Set ${state.set}, Round ${state.round.number}.`;
+    const phase = BA.phase(state.round);
+    if (state.round.voided) { show('void'); $('voidWhy').textContent = 'This round was cancelled. Wait for the new QR code.'; return; }
+    if (state.solved) { $('finalTime').textContent = BA.elapsed(state.elapsed_ms); show('win'); celebrate(); return; }
+    if (phase === 'ended') {
+      if (busy) return;   // wait for the server's answer before declaring failure
+      $('loseWhy').textContent = state.round.started_at && state.round.ended_at && state.round.ended_at < state.round.ends_at ? 'The mission was ended by the facilitator.' : 'Time expired.';
+      return show('lose');
+    }
+    if (phase !== 'running') return show('wait');
+    show('play');
+    const left = BA.timeLeft(state.round);
+    $('timer').textContent = BA.clock(left);
+    $('timer').classList.toggle('urgent', left <= 60000);
+    const cool = Math.ceil(((state.next_allowed_at || 0) - BA.time.now()) / 1000);
+    const locked = state.max_attempts > 0 && state.attempts >= state.max_attempts;
+    $('unlock').disabled = busy || cool > 0 || locked;
+    $('unlock').textContent = busy ? 'Checking…' : locked ? 'No attempts left' : cool > 0 ? `Wait ${cool}s` : 'Unlock the Box';
+  }
+
+  const wrong = text => {
+    const input = $('code');
+    input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake', 'error');
+    $('codeMsg').textContent = text;
+    BA.sound.error();
+  };
+
+  function startWatch() {
+    if (watcher) watcher.stop();
+    watcher = BA.watch(api, {
+      fetch: () => api.call('ba_player_state', { p_token: session.token }),
+      eventId: d => d.event_id,
+      apply: d => { state = d; if (opts.onState) opts.onState(d); render(); },
+      online: () => banner(''),
+      error: () => banner('Reconnecting… the official timer keeps running.'),
+      interval: d => d.gone || BA.phase(d.round) === 'ended' ? 20000 : BA.phase(d.round) === 'running' ? 15000 : 6000
+    });
+  }
+
+  async function loadJoin() {
+    if (!join) return show('scan');
+    show('join');
+    try {
+      info = await api.call('ba_join_info', { p_join: join });
+      $('joinTitle').textContent = `${info.event_name}, Round ${info.round}${info.mode === 'test' ? ' (TEST)' : ''}`;
+      $('chips').innerHTML = info.sets.map(s => `<button type="button" class="chip" data-set="${BA.esc(s)}" aria-pressed="false">${BA.esc(s)}</button>`).join('');
+      if (!info.open) $('joinMsg').textContent = BA.messages.CLOSED + ' (If your phone was changed, the facilitator can release your team.)';
+      banner('');
+    } catch (e) {
+      $('joinMsg').textContent = BA.errorText(e);
+      if (e.code === 'NETWORK') setTimeout(loadJoin, 4000);
+    }
+  }
+
+  $('chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-set]');
+    if (!b) return;
+    pickedSet = b.dataset.set;
+    $('chips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+  });
+
+  $('joinForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    BA.sound.unlock();
+    const team = $('team').value.trim();
+    if (!team) return void ($('joinMsg').textContent = 'Enter your Team ID.');
+    if (!pickedSet) return void ($('joinMsg').textContent = 'Choose your Challenge Set ID.');
+    session = session && session.token ? session : { token: BA.uuid() };
+    save();   // keep the token before sending, so a retry is safe
+    $('joinBtn').disabled = true; $('joinMsg').textContent = 'Joining…';
+    try {
+      const res = await api.call('ba_register', { p_join: join, p_team: team, p_set: pickedSet, p_token: session.token });
+      session.registered = true; save();
+      $('joinMsg').textContent = '';
+      api.ping(res.event_id);
+      startWatch();
+    } catch (err) { $('joinMsg').textContent = BA.errorText(err); }
+    $('joinBtn').disabled = false;
+  });
+
+  $('codeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('joinCode').value.trim().toUpperCase();
+    if (v.length !== 6) return;
+    join = v; session = BA.store.get(prefix + join);
+    if (session && session.registered) startWatch(); else loadJoin();
+  });
+
+  $('code').addEventListener('input', () => {
+    $('code').value = $('code').value.replace(/\D/g, '').slice(0, 3);
+    $('code').classList.remove('error');
+    $('codeMsg').textContent = '';
+  });
+
+  $('codeSubmit').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (busy) return;
+    BA.sound.unlock();
+    const code = $('code').value;
+    if (code.length !== 3) return wrong('Enter all three digits.');
+    busy = true; render();
+    $('codeMsg').textContent = 'Sending your code…';
+    try {
+      const res = await api.call('ba_submit', { p_token: session.token, p_code: code });
+      if (res.status === 'correct') { state.solved = true; state.elapsed_ms = res.elapsed_ms; $('codeMsg').textContent = ''; }
+      else if (res.status === 'wrong' || res.status === 'locked') {
+        state.attempts = res.attempts ?? state.attempts; state.next_allowed_at = res.next_allowed_at;
+        wrong(res.status === 'locked' ? 'Incorrect code. No attempts left.' : 'Incorrect code. The box stays locked.');
+      } else if (res.status === 'cooldown') { state.next_allowed_at = res.next_allowed_at; $('codeMsg').textContent = 'Too fast. Wait a moment, then try again.'; }
+      else $('codeMsg').textContent = res.status === 'closed' ? 'Time is over. This code was not accepted.' : 'The code was not accepted.';
+      api.ping(state.event_id);
+    } catch (err) {
+      $('codeMsg').textContent = 'Not confirmed: ' + BA.errorText(err) + ' Tap Unlock again.';
+    }
+    busy = false; render();
+    watcher.refresh();
+  });
+
+  $('restart').addEventListener('click', () => {
+    if (watcher) watcher.stop();
+    BA.store.del(prefix + 'last');
+    join = ''; session = null; state = null; confettiDone = false;
+    show('scan');
+  });
+
+  const tick = setInterval(render, 200);
+  if (session && session.registered) { show('wait'); startWatch(); } else loadJoin();
+
+  return { destroy() { clearInterval(tick); if (watcher) watcher.stop(); root.innerHTML = ''; } };
+};
+
+</script>
+<script>
+/* Projector View: shows the screens and plays the local video and music. */
+'use strict';
+BA.mountProjector = function (root, api, opts) {
+  let data = null, watcher = null, eventId = opts.eventId() || '', volumes = BA.store.get('ba-volumes') || { video: 1, music: 0.6 };
+  let videoUrl = '', musicUrl = '', placeholder = null, placeholderLeft = 8000, placeholderRunning = false, unlocked = false, screen = '', qrFor = '', videoError = false, needClick = false;
+
+  root.classList.add('ba-proj');
+  root.innerHTML = `<div class="stage">${BA.art.backdrop()}
+    <section class="s s-a" data-s="a">
+      <div class="title"><h1>BRAIN ARENA</h1><h2>THE MYSTERY BOX</h2><p class="tagline">Think. Decode. Unlock.</p></div>
+      <div class="join" data-el="joinCard">
+        <div class="qr" data-el="qr"></div>
+        <ol><li>One person per team scans the QR code</li><li>Enter your Team ID</li><li>Choose the Set ID on your table</li></ol>
+        <p class="mcode">Mission code <b data-el="joinCode"></b></p>
+      </div>
+      <div class="statusline"><span data-el="roundA"></span><span data-el="countA"></span><span data-el="statusA"></span></div>
+    </section>
+    <section class="s s-b" data-s="b">
+      <video data-el="video" playsinline preload="auto"></video>
+      <div class="ph" data-el="ph"><p>MISSION BRIEFING</p><small>Placeholder. The briefing video will play here.</small><div class="bar"><i data-el="phBar"></i></div></div>
+      <button class="btn gold playbtn" data-el="clickPlay" hidden>Click to play the briefing</button>
+    </section>
+    <section class="s s-c" data-s="c"><h1 class="huge">GET READY</h1><div class="timer" data-el="readyTime"></div><p>Waiting for the host to start the mission</p></section>
+    <section class="s s-d" data-s="d">
+      <p class="warn" data-el="warn"></p>
+      <div class="timer" data-el="timer" role="timer"></div>
+      <ul class="stones">
+        <li><b>1</b><span>THE MISSING PATTERN</span></li><li><b>2</b><span>MOVE THE STICKS</span></li><li><b>3</b><span>THE SECRET IDENTITY</span></li>
+      </ul>
+      <p class="rules">Solve in any order. Each challenge gives one digit. Enter them in order 1, 2, 3.</p>
+      <p class="solved" data-el="solved"></p>
+    </section>
+    <section class="s s-f" data-s="f"><h1 class="huge">TIME'S UP</h1><h2>MISSION ENDED</h2><p>Return all materials to your table and wait for your next zone.</p></section>
+    <div class="proj-tools"><button data-el="sound">Enable sound</button><button data-el="full">Full screen</button></div>
+    <div class="proj-note" data-el="note" hidden></div>
+    <audio data-el="music" loop preload="auto"></audio>
+  </div>`;
+
+  const $ = n => root.querySelector(`[data-el="${n}"]`);
+  const video = $('video'), music = $('music');
+  const note = t => { $('note').textContent = t || ''; $('note').hidden = !t; };
+  const round = () => data && data.round;
+
+  async function loadMedia() {
+    const v = await BA.media.load('video'), m = await BA.media.load('music');
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    if (musicUrl) URL.revokeObjectURL(musicUrl);
+    videoUrl = v ? URL.createObjectURL(v) : ''; musicUrl = m ? URL.createObjectURL(m) : '';
+    videoError = false;
+    if (videoUrl) video.src = videoUrl; else video.removeAttribute('src');
+    if (musicUrl) music.src = musicUrl; else music.removeAttribute('src');
+    video.load(); music.load();
+    report();
+  }
+  video.addEventListener('error', () => { if (videoUrl) { videoError = true; note('This video cannot be played. Use an MP4 (H.264 + AAC) file.'); report(); } });
+
+  const unlock = () => {
+    if (unlocked) return;
+    unlocked = true; BA.sound.unlock();
+    $('sound').textContent = 'Sound on';
+    $('sound').classList.add('on');
+    report();
+  };
+
+  const report = () => BA.bus.send({
+    t: 'proj-status', eventId,
+    video: videoError ? 'error' : videoUrl ? 'ready' : 'none', music: musicUrl ? 'ready' : 'none', sound: unlocked,
+    playing: screen === 'b' && (videoUrl ? !video.paused : placeholderRunning)
+  });
+
+  const goReady = async () => {
+    placeholderRunning = false; video.pause();
+    const r = round();
+    if (!r || r.started_at) return;
+    r.phase = 'ready'; render();
+    try { await api.call('ba_set_phase', { p_round: r.id, p_phase: 'ready' }); api.ping(eventId); } catch (e) { note(BA.errorText(e)); }
+  };
+  video.addEventListener('ended', goReady);
+
+  function play(fromStart) {
+    needClick = false; $('clickPlay').hidden = true;
+    if (videoUrl && !videoError) {
+      if (fromStart) video.currentTime = 0;
+      video.volume = volumes.video;
+      video.play().catch(() => { needClick = true; $('clickPlay').hidden = false; });
+    } else {
+      if (fromStart) placeholderLeft = 8000;
+      placeholderRunning = true;
+    }
+  }
+
+  function command(cmd) {
+    const r = round();
+    if (cmd === 'play' || cmd === 'replay') {
+      if (r && !r.started_at) { r.phase = 'briefing'; render(); }
+      play(true);
+    } else if (cmd === 'pause') { video.pause(); placeholderRunning = false; }
+    else if (cmd === 'resume') play(false);
+    else if (cmd === 'skip') goReady();
+    report();
+  }
+
+  BA.bus.on(m => {
+    if (!m) return;
+    if (m.t === 'event' && m.id !== eventId) { eventId = m.id; data = null; watcher.refresh(); }
+    if (m.t === 'cmd' && m.eventId === eventId) command(m.cmd);
+    if (m.t === 'media') loadMedia();
+    if (m.t === 'volume') { volumes = m.volumes; video.volume = volumes.video; music.volume = volumes.music; }
+    if (m.t === 'hello') report();
+  });
+
+  function drawQr(code) {
+    if (qrFor === code) return;
+    qrFor = code;
+    const q = window.qrcode(0, 'M');
+    q.addData(opts.playerUrl(code)); q.make();
+    $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 2 });
+  }
+
+  function show(name) {
+    if (screen === name) return;
+    screen = name;
+    root.querySelectorAll('.s').forEach(s => { s.hidden = s.dataset.s !== name; });
+    if (name !== 'b') { video.pause(); placeholderRunning = false; }
+    else if (!needClick && (videoUrl ? video.paused : !placeholderRunning)) {
+      // after a refresh in the middle of the briefing, a click is needed to play again
+      if (!unlocked) { needClick = true; $('clickPlay').hidden = false; }
+    }
+  }
+
+  function syncMusic(wanted) {
+    music.volume = volumes.music;
+    if (wanted && unlocked) {
+      if (musicUrl) { BA.sound.stopPlaceholder(); if (music.paused) { music.currentTime = 0; music.play().catch(() => note('Click "Enable sound" to start the music.')); } }
+      else BA.sound.startPlaceholder(volumes.music);
+    } else {
+      if (!music.paused) { music.pause(); }
+      BA.sound.stopPlaceholder();
+    }
+  }
+
+  function render() {
+    const r = round(), phase = BA.phase(r);
+    if (!data) { show('a'); $('joinCard').hidden = true; $('statusA').textContent = 'Waiting for the host'; return syncMusic(false); }
+    const n = data.teams.length, total = data.event.expected_teams;
+    if (phase === 'none' || phase === 'registration') {
+      show('a');
+      $('joinCard').hidden = !r;
+      if (r) { drawQr(r.join_code); $('joinCode').textContent = r.join_code; }
+      $('roundA').textContent = r ? `Round ${r.number} of ${data.event.total_rounds}` : data.event.name;
+      $('countA').textContent = r ? `${n} of ${total} teams registered` : '';
+      $('statusA').textContent = r ? 'Waiting for teams' : 'Registration opens soon';
+    } else if (phase === 'briefing') show('b');
+    else if (phase === 'ready') { show('c'); $('readyTime').textContent = BA.clock(r.duration_seconds * 1000); }
+    else if (phase === 'running') {
+      show('d');
+      const left = BA.timeLeft(r), box = root.querySelector('.s-d');
+      $('timer').textContent = BA.clock(left);
+      box.classList.toggle('final', left <= 60000);
+      box.classList.toggle('ten', left <= 10000);
+      $('warn').textContent = left <= 60000 ? 'FINAL MINUTE' : '';
+      $('solved').textContent = `${data.teams.filter(t => t.solved).length} of ${n} boxes unlocked`;
+    } else show('f');
+    syncMusic(phase === 'running');
+  }
+
+  $('sound').addEventListener('click', unlock);
+  root.addEventListener('pointerdown', unlock);
+  $('clickPlay').addEventListener('click', () => { unlock(); play(false); });
+  $('full').addEventListener('click', () => {
+    const el = root.querySelector('.stage');
+    (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => note('Full screen is not available here.'));
+  });
+
+  let last = performance.now(), beat = 0;
+  const tick = setInterval(() => {
+    const now = performance.now(), dt = now - last; last = now;
+    if (placeholderRunning && screen === 'b') {
+      placeholderLeft -= dt;
+      if (placeholderLeft <= 0) goReady();
+    }
+    $('ph').hidden = !!(videoUrl && !videoError);
+    video.hidden = !(videoUrl && !videoError);
+    $('phBar').style.width = Math.min(100, 100 - placeholderLeft / 80) + '%';
+    render();
+    if ((beat += dt) > 1000) { beat = 0; report(); }
+  }, 200);
+
+  watcher = BA.watch(api, {
+    fetch: () => eventId ? api.call('ba_host_state', { p_event: eventId }) : Promise.resolve(null),
+    eventId: d => d.event.id,
+    apply: d => {
+      data = d;
+      if (d && screen === 'b' && d.round && d.round.phase !== 'briefing' && !d.round.started_at) placeholderRunning = false;
+      render();
+    },
+    online: () => { if ($('note').textContent.startsWith('Offline')) note(''); },
+    error: e => note(e.code === 'NOT_HOST' ? 'Sign in on the Host Control Panel in this browser, then reload this window.' : 'Offline: reconnecting. The countdown keeps running.'),
+    interval: () => 10000
+  });
+  loadMedia();
+
+  return { destroy() { clearInterval(tick); watcher.stop(); } };
+};
+
+</script>
+<script>
+/* Host Control Panel. */
+'use strict';
+BA.mountHost = function (root, api, opts) {
+  let events = [], eventId = BA.store.get('ba-host-event') || '', data = null, watcher = null, proj = null, projAt = 0, briefPaused = false, settingsFor = '', online = true;
+  const volumes = BA.store.get('ba-volumes') || { video: 1, music: 0.6 };
+  root.classList.add('ba-host');
+
+  const $ = n => root.querySelector(`[data-el="${n}"]`);
+
+  /* ---------- sign in ---------- */
+  async function boot() {
+    let ok = false;
+    try { ok = await api.isHost(); } catch (e) { /* show sign-in */ }
+    if (ok) return panel();
+    root.innerHTML = `<form class="login" data-el="login"><h1>Host sign in</h1>
+      <label>Email<input type="email" data-el="email" required autocomplete="username"></label>
+      <label>Password<input type="password" data-el="pw" required autocomplete="current-password"></label>
+      <button class="btn gold">Sign in</button><p class="err" data-el="loginMsg" role="alert"></p></form>`;
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('loginMsg').textContent = 'Signing in…';
+      try {
+        await api.signIn($('email').value.trim(), $('pw').value);
+        if (!(await api.isHost())) { await api.signOut(); throw BA.error('NOT_HOST'); }
+        panel();
+      } catch (err) { $('loginMsg').textContent = BA.errorText(err); }
+    });
+  }
+
+  /* ---------- dialogs ---------- */
+  function dialog(html, onReady) {
+    const d = $('dialog');
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true">${html}</div>`;
+    d.hidden = false;
+    onReady && onReady(d);
+  }
+  const closeDialog = () => { $('dialog').hidden = true; $('dialog').innerHTML = ''; };
+  const confirmBox = (title, text, yes, danger) => new Promise(resolve => {
+    dialog(`<h2>${BA.esc(title)}</h2><p>${BA.esc(text)}</p><div class="row end"><button class="btn" data-no>Cancel</button><button class="btn ${danger ? 'danger' : 'gold'}" data-yes>${BA.esc(yes)}</button></div>`, d => {
+      d.querySelector('[data-no]').onclick = () => { closeDialog(); resolve(false); };
+      d.querySelector('[data-yes]').onclick = () => { closeDialog(); resolve(true); };
+    });
+  });
+  const toast = (text, bad) => {
+    const t = $('toast');
+    t.textContent = text; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
+    clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 5000);
+  };
+
+  /* ---------- panel ---------- */
+  async function panel() {
+    root.innerHTML = `
+    <header class="h-head">
+      <div><strong class="brand">BRAIN ARENA</strong><h1 data-el="evName">Host Control Panel</h1></div>
+      <div class="row">
+        <select data-el="evSelect" aria-label="Event"></select>
+        <button class="btn" data-act="newEvent">Create Event</button>
+        <span class="pill" data-el="modePill"></span><span class="pill" data-el="connPill"></span><span class="pill" data-el="projPill"></span>
+      </div>
+    </header>
+    <div class="empty" data-el="empty" hidden><h2>No event yet</h2><p>Create a Test Mode event first and practise with it. Create the Competition Mode event when your codes are final.</p><button class="btn gold" data-act="newEvent">Create Event</button></div>
+    <main data-el="main" hidden>
+      <div class="stats">
+        <div class="clockcard"><span data-el="status"></span><div class="timer" data-el="timer"></div><span data-el="roundNo"></span></div>
+        <dl data-el="stats"></dl>
+      </div>
+      <div class="controls" data-el="controls"></div>
+      <div class="tablewrap"><table><thead><tr><th>Team ID</th><th>Set</th><th>Round</th><th>Registration</th><th>Attempts</th><th>Completion</th><th>Official time</th><th>Points</th><th></th></tr></thead><tbody data-el="rows"></tbody></table></div>
+
+      <details class="panel" data-el="mediaPanel"><summary>Multimedia setup <span data-el="mediaSummary"></span></summary>
+        <p class="muted">Files stay on this computer. Nothing is uploaded. Choose them once, then open the Projector View and click “Enable sound” there.</p>
+        <div class="media">
+          <div><h3>Briefing video (MP4)</h3><input type="file" accept="video/mp4,video/*" data-media="video" aria-label="Choose briefing video"><p data-el="videoInfo"></p><video data-el="videoPrev" controls preload="metadata" hidden></video>
+            <label>Volume<input type="range" min="0" max="1" step="0.05" data-vol="video"></label><button class="btn" data-act="removeVideo">Remove video</button></div>
+          <div><h3>Background music (MP3)</h3><input type="file" accept="audio/mpeg,audio/*" data-media="music" aria-label="Choose background music"><p data-el="musicInfo"></p><audio data-el="musicPrev" controls preload="metadata" hidden></audio>
+            <label>Volume<input type="range" min="0" max="1" step="0.05" data-vol="music"></label><button class="btn" data-act="removeMusic">Remove music</button></div>
+        </div>
+      </details>
+
+      <details class="panel" data-el="settingsPanel"><summary>Configure Event and challenge codes</summary>
+        <form data-el="settings">
+          <div class="grid">
+            <label>Event name<input name="name" maxlength="80" required></label>
+            <label>Number of rounds<input name="total_rounds" type="number" min="1" max="50" required></label>
+            <label>Teams per round<input name="expected_teams" type="number" min="1" max="100" required></label>
+            <label>Gameplay minutes<input name="minutes" type="number" min="0.5" max="120" step="0.5" required></label>
+            <label>Wait after a wrong code (s)<input name="cooldown_seconds" type="number" min="0" max="600" required></label>
+            <label>Longer wait after this many tries<input name="penalty_after" type="number" min="0" max="1000" required></label>
+            <label>Longer wait (s)<input name="penalty_cooldown_seconds" type="number" min="0" max="600" required></label>
+            <label>Maximum attempts (0 = no limit)<input name="max_attempts" type="number" min="0" max="1000" required></label>
+            <label>Ranking time for unsuccessful teams (s, optional)<input name="unsuccessful_time_seconds" type="number" min="0" max="86400" placeholder="Not decided"></label>
+          </div>
+          <h3>Challenge sets and secret codes</h3>
+          <p class="muted">One set per line: name, then 3-digit code. Example: <code>A 047</code></p>
+          <textarea name="sets" rows="6" spellcheck="false"></textarea>
+          <p class="muted" data-el="lockNote"></p>
+          <button class="btn gold">Save settings</button>
+        </form>
+      </details>
+
+      <details class="panel"><summary>Results and export</summary>
+        <p class="muted">Results are saved for every round. Test events and Competition events export separately.</p>
+        <div class="row"><button class="btn" data-act="exportRound">Export CSV (this round)</button><button class="btn" data-act="exportAll">Export CSV (all rounds)</button></div>
+        <div data-el="csvOut"></div>
+      </details>
+      <div class="row end"><button class="btn danger" data-act="reset" data-el="resetBtn">Reset test data</button><button class="btn" data-act="signOut" data-el="signOut">Sign out</button></div>
+    </main>
+    <div class="dialog" data-el="dialog" hidden></div>
+    <div class="toast" data-el="toast" hidden role="status"></div>`;
+    $('signOut').hidden = api.mode === 'demo';
+    root.querySelectorAll('[data-vol]').forEach(i => { i.value = volumes[i.dataset.vol]; });
+    await loadEvents();
+    watcher = BA.watch(api, {
+      fetch: () => eventId ? api.call('ba_host_state', { p_event: eventId }) : Promise.resolve(null),
+      eventId: d => d.event.id,
+      apply: d => { data = d; online = true; render(); },
+      error: e => { online = false; if (e.code === 'NO_EVENT') { eventId = ''; data = null; loadEvents(); } render(); },
+      interval: d => d && d.round && BA.phase(d.round) !== 'ended' ? 5000 : 15000
+    });
+    showMedia('video'); showMedia('music');
+    BA.bus.send({ t: 'hello' });
+  }
+
+  async function loadEvents() {
+    events = await api.call('ba_list_events');
+    if (!events.some(e => e.id === eventId)) eventId = events.length ? events[events.length - 1].id : '';
+    selectEvent(eventId);
+  }
+  function selectEvent(id) {
+    eventId = id; BA.store.set('ba-host-event', id);
+    BA.bus.send({ t: 'event', id });
+    $('evSelect').innerHTML = events.map(e => `<option value="${e.id}" ${e.id === id ? 'selected' : ''}>${BA.esc(e.name)} [${e.mode === 'test' ? 'TEST' : 'COMPETITION'}]</option>`).join('');
+    $('empty').hidden = !!id; $('main').hidden = !id;
+    $('csvOut').innerHTML = '';
+    settingsFor = '';
+    watcher && watcher.refresh();
+  }
+
+  function render() {
+    if (!$('timer')) return;
+    $('connPill').textContent = online ? (api.mode === 'demo' ? 'Demo data (this browser)' : api.live() ? 'Live connection' : 'Connected, checking') : 'Offline, retrying';
+    $('connPill').className = 'pill ' + (online ? 'ok' : 'bad');
+    const alive = proj && Date.now() - projAt < 3500;
+    $('projPill').textContent = !alive ? 'Projector not open' : proj.sound ? 'Projector ready' : 'Projector: enable sound';
+    $('projPill').className = 'pill ' + (alive && proj.sound ? 'ok' : 'warn');
+    if (!data || data.event.id !== eventId) return;
+    const { event: ev, round: r, teams } = data, phase = BA.phase(r);
+    $('evName').textContent = ev.name;
+    $('modePill').textContent = ev.mode === 'test' ? 'TEST MODE' : 'COMPETITION MODE';
+    $('modePill').className = 'pill ' + (ev.mode === 'test' ? 'warn' : 'gold');
+    const solved = teams.filter(t => t.solved).length, over = phase === 'ended';
+    const statusText = { none: 'No round open', registration: 'Registration open', briefing: 'Briefing', ready: 'Get ready', running: 'Mission in progress', ended: 'Mission ended' }[phase];
+    $('status').textContent = statusText;
+    $('timer').textContent = BA.clock(r ? (over ? 0 : BA.timeLeft(r)) : ev.duration_seconds * 1000);
+    $('roundNo').textContent = `Round ${r ? r.number : 0} of ${ev.total_rounds}`;
+    const stat = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    setHtml('stats', stat('Expected teams', ev.expected_teams) + stat('Registered', teams.length) + stat('In progress', phase === 'running' ? teams.length - solved : 0) + stat('Successful', solved) + stat('Unsuccessful', over ? teams.length - solved : 0));
+
+    const btn = (act, label, cls = '') => `<button class="btn ${cls}" data-act="${act}">${label}</button>`;
+    let c = '';
+    if (phase === 'none' || phase === 'ended') {
+      if (data.rounds_done < ev.total_rounds) c += btn('open', r ? 'Next Round' : 'Open Registration', 'gold');
+      else c += '<span class="muted">All rounds are complete. Export the results below.</span>';
+    } else {
+      c += btn('qr', 'Display Registration QR');
+      if (phase !== 'running') {
+        c += btn('play', phase === 'ready' ? 'Replay Briefing' : 'Play Briefing');
+        if (phase === 'briefing') c += btn(briefPaused ? 'resume' : 'pause', briefPaused ? 'Resume Briefing' : 'Pause Briefing');
+        if (phase !== 'ready') c += btn('skip', 'Skip Briefing');
+        c += btn('start', 'Start Mission', 'gold');
+      } else c += btn('end', 'End Round', 'danger');
+    }
+    c += btn('projector', 'Open Projector View');
+    if (r) c += btn('void', 'Cancel round', 'quiet');
+    setHtml('controls', c);
+
+    setHtml('rows', teams.length ? teams.map(t => {
+      const done = t.solved ? '<span class="tag ok">Successful</span>' : over ? '<span class="tag bad">Unsuccessful</span>' : phase === 'running' ? '<span class="tag">In progress</span>' : '<span class="tag">Waiting</span>';
+      const acts = (r && !r.started_at ? `<button class="link" data-act="remove" data-id="${t.id}">Remove</button>` : '') + (!over && !t.solved ? `<button class="link" data-act="release" data-id="${t.id}">New phone</button>` : '');
+      return `<tr><td><b>${BA.esc(t.team)}</b></td><td>${BA.esc(t.set)}</td><td>${r.number}</td><td>${t.device ? 'Registered' : 'Waiting for new phone'}</td><td>${t.attempts}</td><td>${done}</td><td class="num">${t.solved ? BA.elapsed(t.elapsed_ms) : '–'}</td><td>${t.solved ? 1 : over ? 0 : '–'}</td><td>${acts}</td></tr>`;
+    }).join('') : `<tr><td colspan="9" class="muted">Teams appear here when they register.</td></tr>`);
+    $('resetBtn').hidden = ev.mode !== 'test';
+    fillSettings(ev);
+  }
+  const cache = {};
+  function setHtml(n, html) { const el = $(n); if (el._html !== html) { el.innerHTML = html; el._html = html; } }
+
+  async function fillSettings(ev) {
+    const sig = JSON.stringify([ev.id, ev.name, ev.locked, ev.total_rounds, ev.duration_seconds]);
+    if (settingsFor === sig) return;
+    settingsFor = sig;
+    const f = $('settings').elements;
+    ['name', 'total_rounds', 'expected_teams', 'cooldown_seconds', 'penalty_after', 'penalty_cooldown_seconds', 'max_attempts'].forEach(k => { f[k].value = ev[k]; });
+    f.minutes.value = ev.duration_seconds / 60;
+    f.unsuccessful_time_seconds.value = ev.unsuccessful_time_seconds ?? '';
+    ['minutes', 'cooldown_seconds', 'penalty_after', 'penalty_cooldown_seconds', 'max_attempts', 'sets'].forEach(k => { f[k].disabled = ev.locked; });
+    $('lockNote').textContent = ev.locked ? 'Codes, duration and attempt rules are locked because official rounds have started.' : ev.mode === 'test' ? 'The pre-filled codes are DEMONSTRATION codes for practice only.' : 'Enter the official codes before opening registration.';
+    try {
+      const sets = await api.call('ba_get_sets', { p_event: ev.id });
+      f.sets.value = sets.map(s => `${s.label} ${s.code}`).join('\n');
+    } catch (e) { settingsFor = ''; }
+  }
+
+  async function act(name, el) {
+    const r = data && data.round;
+    const cmd = c => BA.bus.send({ t: 'cmd', eventId, cmd: c });
+    const change = async (fn, args) => { await api.call(fn, args); api.ping(eventId); watcher.refresh(); };
+    switch (name) {
+      case 'newEvent': return newEvent();
+      case 'projector': return opts.openProjector(eventId);
+      case 'signOut': await api.signOut(); watcher.stop(); return boot();
+      case 'open': return change('ba_open_registration', { p_event: eventId });
+      case 'qr': {
+        const q = window.qrcode(0, 'M'), url = opts.playerUrl(r.join_code);
+        q.addData(url); q.make();
+        return dialog(`<h2>Registration QR, Round ${r.number}</h2><div class="qr">${q.createSvgTag({ scalable: true, margin: 2 })}</div><p>Mission code <b>${r.join_code}</b></p><p class="muted break">${BA.esc(url)}</p><div class="row end"><button class="btn gold" data-close>Close</button></div>`, d => { d.querySelector('[data-close]').onclick = closeDialog; });
+      }
+      case 'play': briefPaused = false; cmd('play'); return change('ba_set_phase', { p_round: r.id, p_phase: 'briefing' });
+      case 'pause': briefPaused = true; cmd('pause'); return render();
+      case 'resume': briefPaused = false; cmd('resume'); return render();
+      case 'skip': cmd('skip'); return change('ba_set_phase', { p_round: r.id, p_phase: 'ready' });
+      case 'start': {
+        const n = data.teams.length, want = data.event.expected_teams;
+        const warnings = [n < want ? `Only ${n} of ${want} teams have registered.` : `All ${n} teams are registered.`];
+        if (!(proj && Date.now() - projAt < 3500 && proj.sound)) warnings.push('The projector window is not ready, so music may not play.');
+        warnings.push('The official timer starts now and cannot be restarted.');
+        if (await confirmBox('Start Mission?', warnings.join(' '), 'Start Mission')) return change('ba_start_mission', { p_round: r.id });
+        return;
+      }
+      case 'end': if (await confirmBox('End this round early?', 'Teams that have not unlocked the box will get 0 points.', 'End Round', true)) return change('ba_end_round', { p_round: r.id }); return;
+      case 'void': if (await confirmBox(`Cancel Round ${r.number}?`, 'Use this only for a false start or technical failure. Its results are kept but marked Voided and give no points. The round number can then be played again.', 'Cancel round', true)) return change('ba_void_round', { p_round: r.id }); return;
+      case 'remove': if (await confirmBox('Remove this registration?', 'The team can register again with the QR code.', 'Remove', true)) return change('ba_remove_registration', { p_reg: el.dataset.id }); return;
+      case 'release': if (await confirmBox('Move team to a new phone?', 'The old phone stops working. On the new phone, scan the QR code and enter the same Team ID and Set ID.', 'Allow new phone')) return change('ba_release_device', { p_reg: el.dataset.id }); return;
+      case 'reset': if (await confirmBox('Reset test data?', 'All rounds of this TEST event are archived and marked Voided. Nothing is deleted. Competition events are not touched.', 'Reset test data', true)) return change('ba_reset_test_event', { p_event: eventId }); return;
+      case 'exportRound': return r ? exportCsv(r.number) : toast('No round yet.', true);
+      case 'exportAll': return exportCsv(null);
+      case 'removeVideo': await BA.media.remove('video'); BA.bus.send({ t: 'media' }); return showMedia('video');
+      case 'removeMusic': await BA.media.remove('music'); BA.bus.send({ t: 'media' }); return showMedia('music');
+    }
+  }
+
+  async function exportCsv(number) {
+    const rows = await api.call('ba_export', { p_event: eventId, p_round_number: number });
+    if (!rows.length) return toast('No results to export yet.', true);
+    const ev = data.event, slug = ev.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event';
+    const name = `brain-arena_${ev.mode === 'test' ? 'TEST' : 'OFFICIAL'}_${slug}_${number == null ? 'all-rounds' : 'round-' + number}_${BA.stamp(Date.now()).slice(0, 10)}.csv`;
+    const text = BA.resultsCsv(rows);
+    if (opts.showCsv) {
+      $('csvOut').innerHTML = `<p>${BA.esc(name)} (demo preview: copy and paste into Excel or Google Sheets)</p><textarea readonly rows="7"></textarea><button class="btn" data-copy>Copy</button>`;
+      const area = $('csvOut').querySelector('textarea');
+      area.value = text.slice(1);
+      $('csvOut').querySelector('[data-copy]').onclick = () => navigator.clipboard.writeText(area.value).then(() => toast('Copied.'), () => area.select());
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Downloaded ' + name);
+  }
+
+  function newEvent() {
+    dialog(`<h2>Create Event</h2><form><label>Event name<input name="name" maxlength="80" required value="MINDSPARK CHALLENGE 2027"></label>
+      <label>Mode<select name="mode"><option value="test">Test Mode (practice)</option><option value="competition">Competition Mode (official results)</option></select></label>
+      <p class="muted">The mode cannot be changed later. Test and official results are always kept apart.</p>
+      <div class="row end"><button class="btn" type="button" data-no>Cancel</button><button class="btn gold">Create</button></div></form>`, d => {
+      d.querySelector('[data-no]').onclick = closeDialog;
+      d.querySelector('form').onsubmit = async e => {
+        e.preventDefault();
+        const f = e.target.elements;
+        try {
+          const id = await api.call('ba_save_event', { p_id: null, p_cfg: { name: f.name.value, mode: f.mode.value } });
+          closeDialog(); eventId = id; await loadEvents();
+        } catch (err) { toast(BA.errorText(err), true); }
+      };
+    });
+  }
+
+  async function showMedia(kind) {
+    const file = await BA.media.load(kind);
+    const info = $(kind + 'Info'), el = $(kind + 'Prev');
+    if (!info) return;
+    if (el.src) URL.revokeObjectURL(el.src);
+    if (!file) {
+      el.removeAttribute('src'); el.hidden = true;
+      info.textContent = 'No file chosen. A placeholder is used.';
+    } else {
+      info.textContent = `Checking ${file.name}…`;
+      el.hidden = false;
+      el.onloadedmetadata = () => { info.textContent = `Ready: ${file.name} (${BA.clock(el.duration * 1000)}, ${(file.size / 1048576).toFixed(1)} MB)`; };
+      el.onerror = () => { info.textContent = `Cannot play ${file.name}. Choose another file.`; };
+      el.src = URL.createObjectURL(file);
+    }
+    const [v, m] = [await BA.media.load('video'), await BA.media.load('music')];
+    $('mediaSummary').textContent = `(video: ${v ? 'chosen' : 'none'}, music: ${m ? 'chosen' : 'none'})`;
+  }
+
+  root.addEventListener('click', async e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    el.disabled = true;
+    try { await act(el.dataset.act, el); } catch (err) { toast(BA.errorText(err), true); }
+    el.disabled = false;
+  });
+  root.addEventListener('change', async e => {
+    const t = e.target;
+    if (t.dataset.el === 'evSelect') return selectEvent(t.value);
+    if (t.dataset.media && t.files[0]) {
+      const kept = await BA.media.save(t.dataset.media, t.files[0]);
+      if (!kept) toast('This browser cannot keep the file. Keep this window open and do not refresh.', true);
+      BA.bus.send({ t: 'media' });
+      showMedia(t.dataset.media);
+    }
+  });
+  root.addEventListener('input', e => {
+    const k = e.target.dataset.vol;
+    if (!k) return;
+    volumes[k] = Number(e.target.value);
+    BA.store.set('ba-volumes', volumes);
+    BA.bus.send({ t: 'volume', volumes });
+  });
+  root.addEventListener('submit', async e => {
+    if (e.target.dataset.el !== 'settings') return;
+    e.preventDefault();
+    const f = e.target.elements, ev = data.event, num = k => Number(f[k].value);
+    const cfg = { name: f.name.value, total_rounds: num('total_rounds'), expected_teams: num('expected_teams'), duration_seconds: Math.round(num('minutes') * 60), cooldown_seconds: num('cooldown_seconds'), penalty_after: num('penalty_after'), penalty_cooldown_seconds: num('penalty_cooldown_seconds'), max_attempts: num('max_attempts'), unsuccessful_time_seconds: f.unsuccessful_time_seconds.value === '' ? null : num('unsuccessful_time_seconds') };
+    const sets = f.sets.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [label, code] = l.split(/[\s,:=]+/); return { label: (label || '').toUpperCase(), code: code || '' }; });
+    try {
+      await api.call('ba_save_event', { p_id: eventId, p_cfg: cfg });
+      let note = 'Settings saved.';
+      if (!ev.locked && sets.length) {
+        try { await api.call('ba_save_sets', { p_event: eventId, p_sets: sets }); }
+        catch (err) { note = 'Settings saved, but codes were not: ' + BA.errorText(err); }
+      }
+      events = await api.call('ba_list_events');
+      toast(note, note !== 'Settings saved.');
+      settingsFor = ''; selectEvent(eventId); api.ping(eventId);
+    } catch (err) { toast(BA.errorText(err), true); }
+  });
+
+  BA.bus.on(m => { if (m && m.t === 'proj-status') { proj = m; projAt = Date.now(); } });
+  setInterval(render, 250);
+  boot();
+  return { select: selectEvent };
+};
+
+</script>
+
+<script>
+(async () => {
+  const api = BA.demoBackend({ key: 'ba-demo-v1' });
+  const tab = name => {
+    document.querySelectorAll('[data-view]').forEach(s => { s.hidden = s.dataset.view !== name; });
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  };
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => tab(b.dataset.tab)));
+
+  // first visit: a practice event with registration already open
+  let events = await api.call('ba_list_events');
+  if (!events.length) {
+    const id = await api.call('ba_save_event', { p_id: null, p_cfg: { name: 'MINDSPARK CHALLENGE 2027 (practice)', mode: 'test' } });
+    await api.call('ba_save_event', { p_id: id, p_cfg: { name: 'MINDSPARK CHALLENGE 2027 (practice)', duration_seconds: 180 } });
+    await api.call('ba_open_registration', { p_event: id });
+    BA.store.set('ba-host-event', id);
+  }
+  const playerUrl = code => 'https://example.invalid/player.html?j=' + code;
+  const currentCode = async () => {
+    const id = BA.store.get('ba-host-event');
+    if (!id) return '';
+    const s = await api.call('ba_host_state', { p_event: id }).catch(() => null);
+    return s && s.round ? s.round.join_code : '';
+  };
+  let player = null, playerCode = '';
+  const mountPlayer = async (fresh) => {
+    const code = await currentCode();
+    if (!fresh && player && code === playerCode) return;
+    if (player) player.destroy();
+    playerCode = code;
+    const el = document.getElementById('player');
+    if (fresh) BA.store.del('ba-demo-team:' + code);
+    player = BA.mountPlayer(el, api, { join: code, storagePrefix: 'ba-demo-team:', ignoreLast: true });
+  };
+  document.querySelector('[data-tab="player"]').addEventListener('click', () => mountPlayer(false));
+  document.getElementById('another').addEventListener('click', () => mountPlayer(true));
+
+  BA.mountHost(document.getElementById('host'), api, { playerUrl, showCsv: true, openProjector: () => tab('proj') });
+  BA.mountProjector(document.getElementById('proj'), api, { playerUrl, eventId: () => BA.store.get('ba-host-event') });
+  await mountPlayer(false);
+  tab('host');
+})();
+</script>
