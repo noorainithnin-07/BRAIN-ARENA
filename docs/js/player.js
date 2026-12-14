@@ -5,7 +5,7 @@ BA.mountPlayer = function (root, api, opts = {}) {
   let join = (opts.join || '').toUpperCase();
   if (!join && !opts.ignoreLast) join = BA.store.get(prefix + 'last') || '';
   let session = join ? BA.store.get(prefix + join) : null;
-  let state = null, info = null, pickedSet = '', busy = false, shown = '', watcher = null, confettiDone = false;
+  let state = null, info = null, pickedSet = '', busy = false, shown = '', watcher = null, confettiDone = false, offline = false;
 
   root.classList.add('ba-player');
   root.innerHTML = `${BA.art.backdrop()}
@@ -57,7 +57,7 @@ BA.mountPlayer = function (root, api, opts = {}) {
 
     <section class="p-screen" data-s="lose">
       <div class="chest-box">${BA.art.chest()}</div>
-      <h1>MISSION ENDED</h1><p data-el="loseWhy">Time expired.</p><p class="points">0 points</p>
+      <h1>MISSION ENDED</h1><p data-el="loseWhy">Time expired.</p><p class="points" data-el="losePoints">0 points</p>
       <p>Return the materials and wait for your facilitator. <span data-el="idsLose"></span></p>
     </section>
 
@@ -94,6 +94,10 @@ BA.mountPlayer = function (root, api, opts = {}) {
     if (phase === 'ended') {
       if (busy) return;   // wait for the server's answer before declaring failure
       $('loseWhy').textContent = state.round.started_at && state.round.ended_at && state.round.ended_at < state.round.ends_at ? 'The mission was ended by the facilitator.' : 'Time expired.';
+      // Without a connection the phone cannot know whether an earlier code was accepted, so it does not announce 0 points yet.
+      const unconfirmed = offline || navigator.onLine === false;
+      if (unconfirmed) $('loseWhy').textContent = 'Time is over. Reconnecting to confirm your result…';
+      $('losePoints').hidden = unconfirmed;
       return show('lose');
     }
     if (phase !== 'running') return show('wait');
@@ -133,8 +137,8 @@ BA.mountPlayer = function (root, api, opts = {}) {
         if (d.gone) return forget();
         state = d; if (opts.onState) opts.onState(d); render();
       },
-      online: () => banner(''),
-      error: () => banner('Reconnecting… the official timer keeps running.'),
+      online: () => { offline = false; banner(''); },
+      error: () => { offline = true; banner('Reconnecting… the official timer keeps running.'); },
       interval: d => d.gone || BA.phase(d.round) === 'ended' ? 20000 : BA.phase(d.round) === 'running' ? 15000 : 6000
     });
   }
@@ -164,7 +168,8 @@ BA.mountPlayer = function (root, api, opts = {}) {
   $('joinForm').addEventListener('submit', async e => {
     e.preventDefault();
     BA.sound.unlock();
-    const team = $('team').value.trim();
+    const team = BA.teamId($('team').value);
+    $('team').value = team;
     if (!team) return void ($('joinMsg').textContent = 'Enter your Team ID.');
     if (!pickedSet) return void ($('joinMsg').textContent = 'Choose your Challenge Set ID.');
     session = session && session.token ? session : { token: BA.uuid() };
@@ -176,9 +181,16 @@ BA.mountPlayer = function (root, api, opts = {}) {
       $('joinMsg').textContent = '';
       api.ping(res.event_id);
       startWatch();
-    } catch (err) { $('joinMsg').textContent = BA.errorText(err); }
+    } catch (err) {
+      // BAD_TOKEN: this phone already holds a team in this round (an earlier reply was lost), so show that team.
+      if (err.code === 'BAD_TOKEN') { session.registered = true; save(); $('joinMsg').textContent = ''; startWatch(); }
+      else $('joinMsg').textContent = BA.errorText(err);
+    }
     $('joinBtn').disabled = false;
   });
+
+  // show the standard spelling as soon as the Team ID box is left
+  $('team').addEventListener('change', () => { $('team').value = BA.teamId($('team').value); });
 
   $('codeForm').addEventListener('submit', e => {
     e.preventDefault();

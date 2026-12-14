@@ -10,7 +10,12 @@ BA.mountHost = function (root, api, opts) {
   /* ---------- sign in ---------- */
   async function boot() {
     let ok = false;
-    try { ok = await api.isHost(); } catch (e) { /* show sign-in */ }
+    try { ok = await api.isHost(); } catch (e) {
+      if (e.code === 'NETWORK') {   // keep the saved sign-in and wait for the connection
+        root.innerHTML = '<div class="login"><h1>Reconnecting…</h1><p>Waiting for the internet. The official timer keeps running.</p></div>';
+        return void setTimeout(boot, 3000);
+      }
+    }
     if (ok) return panel();
     root.innerHTML = `<form class="login" data-el="login"><h1>Host sign in</h1>
       <label>Email<input type="email" data-el="email" required autocomplete="username"></label>
@@ -327,13 +332,16 @@ BA.mountHost = function (root, api, opts) {
     const sets = f.sets.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [label, code] = l.split(/[\s,:=]+/); return { label: (label || '').toUpperCase(), code: code || '' }; });
     try {
       await api.call('ba_save_event', { p_id: eventId, p_cfg: cfg });
-      let note = 'Settings saved.';
-      if (!ev.locked && sets.length) {
+      let note = 'Settings saved.', bad = false;
+      const saved = !ev.locked && sets.length ? await api.call('ba_get_sets', { p_event: eventId }) : [];
+      const key = list => list.map(s => `${s.label} ${s.code}`).sort().join();
+      if (!ev.locked && sets.length && key(sets) !== key(saved)) {
         try { await api.call('ba_save_sets', { p_event: eventId, p_sets: sets }); }
-        catch (err) { note = 'Settings saved, but codes were not: ' + BA.errorText(err); }
+        catch (err) { bad = true; note = 'Settings saved, but codes were not: ' + BA.errorText(err); }
       }
+      if (data.round && BA.phase(data.round) !== 'ended' && data.round.duration_seconds !== cfg.duration_seconds) note += ' The new gameplay time applies from the next round, not the one now open.';
       events = await api.call('ba_list_events');
-      toast(note, note !== 'Settings saved.');
+      toast(note, bad);
       settingsFor = ''; selectEvent(eventId); api.ping(eventId);
     } catch (err) { toast(BA.errorText(err), true); }
   });

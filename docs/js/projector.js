@@ -76,6 +76,8 @@ BA.mountProjector = function (root, api, opts) {
     try { await api.call('ba_set_phase', { p_round: r.id, p_phase: 'ready' }); api.ping(eventId); } catch (e) { note(BA.errorText(e)); }
   };
   video.addEventListener('ended', goReady);
+  // if the connection dropped as the briefing finished, tell the server again once it returns
+  window.addEventListener('online', () => { if (screen === 'b' && videoUrl && video.ended) goReady(); });
 
   function play(fromStart) {
     needClick = false; $('clickPlay').hidden = true;

@@ -119,7 +119,7 @@ BA.demoBackend = function (opts = {}) {
       return { event_id: e.id, event_name: e.name, mode: e.mode, round: r.number, open: ['registration', 'briefing', 'ready'].includes(phaseOf(r)), sets: Object.keys(e.sets).sort() };
     },
     ba_register(db, { p_join, p_team, p_set, p_token }) {
-      const team = String(p_team || '').replace(/\s/g, '').toUpperCase();
+      const team = BA.teamId(p_team);
       const set = String(p_set || '').trim().replace(/^set\s+/i, '').toUpperCase();
       if (!TEAM.test(team)) fail('BAD_TEAM');
       if (String(p_token || '').length < 32) fail('BAD_TOKEN');
@@ -127,8 +127,8 @@ BA.demoBackend = function (opts = {}) {
       const e = event(db, r.event_id);
       const ok = { ok: true, event_id: e.id };
       const inRound = db.regs.filter(g => g.round_id === r.id);
-      if (inRound.some(g => g.token === p_token && g.team === team)) return ok;
-      const same = inRound.find(g => g.team === team);
+      if (inRound.some(g => g.token === p_token && BA.teamId(g.team) === team)) return ok;
+      const same = inRound.find(g => BA.teamId(g.team) === team);
       if (same) {
         if (!same.token && same.set === set) { same.token = p_token; return ok; }
         fail('DUPLICATE_TEAM');
@@ -136,7 +136,7 @@ BA.demoBackend = function (opts = {}) {
       if (!['registration', 'briefing', 'ready'].includes(phaseOf(r))) fail('CLOSED');
       if (!(set in e.sets)) fail('BAD_SET_ID');
       const live = new Set(liveRounds(db, e.id).map(x => x.id));
-      if (e.mode === 'competition' && db.regs.some(g => live.has(g.round_id) && g.team === team)) fail('TEAM_ALREADY_PLAYED');
+      if (e.mode === 'competition' && db.regs.some(g => live.has(g.round_id) && BA.teamId(g.team) === team)) fail('TEAM_ALREADY_PLAYED');
       if (inRound.length >= e.expected_teams) fail('ROUND_FULL');
       if (db.regs.some(g => g.token === p_token)) fail('BAD_TOKEN');
       db.regs.push({ id: BA.uuid().slice(0, 32), round_id: r.id, team, set, token: p_token, attempts: 0, next_allowed_at: null, result: null });

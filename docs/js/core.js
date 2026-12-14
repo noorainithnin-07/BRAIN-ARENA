@@ -10,6 +10,14 @@ BA.uuid = () => {
   const b = new Uint8Array(24); crypto.getRandomValues(b);
   return Array.from(b, x => BA.pad(x.toString(16))).join('');
 };
+/* One spelling per team, same rule as the database: "1", "01", "T1", "Team 1" are all "T01". */
+BA.teamId = text => {
+  const v = String(text || '').replace(/\s/g, '').toUpperCase();
+  const m = /^(?:TEAM|T)?[-_.#]?([0-9]+)$/.exec(v);
+  if (!m) return v;
+  const n = m[1].replace(/^0+/, '');
+  return n ? 'T' + n.padStart(2, '0') : '';
+};
 /* Browser storage, with an in-memory fallback when the browser blocks it. */
 BA.store = {
   mem: {},
